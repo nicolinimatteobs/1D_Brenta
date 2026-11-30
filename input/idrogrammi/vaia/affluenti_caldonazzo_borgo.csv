@@ -1,0 +1,11 @@
+nome,idrogramma,sezione,ritardo_[min]
+Centa,input/idrogrammi/vaia/Centa.csv,40,
+Levico,input/idrogrammi/vaia/Levico.csv,47,
+Brenta1,input/idrogrammi/vaia/Brenta1.csv,73,
+Brenta2,input/idrogrammi/vaia/Brenta2.csv,153,
+Brenta3,input/idrogrammi/vaia/Brenta3.csv,236,
+BrentaNuovo,input/idrogrammi/vaia/BrentaNuovo.csv,302,
+BrentaVecchio2,input/idrogrammi/vaia/BrentaVecchio2.csv,304,20
+BrentaVecchio3,input/idrogrammi/vaia/BrentaVecchio3.csv,304,5
+BrentaVecchio1,input/idrogrammi/vaia/BrentaVecchio1.csv,361,
+BrentaVecchio4,input/idrogrammi/vaia/BrentaVecchio4.csv,409,
