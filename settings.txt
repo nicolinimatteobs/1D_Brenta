@@ -1,27 +1,29 @@
-input/geometria/Test_Brenta/S_50m_q2/tabella_sezioni.csv
-input/geometria/Test_Brenta/S_50m_q2/localslope_xcoord.csv
-input/idrogrammi/fittizio_4/piena.csv
-input/idrogrammi/vaia/affluenti.csv
-output/Volume_in_out/svuotamento_24h/fittizio_4
+input/geometria/Brenta/Brenta_completo_40_EN/tabella_sezioni.csv
+input/geometria/Brenta/Brenta_completo_40_EN/localslope_xcoord.csv
+input/idrogrammi/vaia/Caldonazzo.csv
+input/idrogrammi/vaia/affluenti_completo.csv
+output/Brenta_completo_40_EN/vaia
 0
 60
 1e9
-no
-tabella
+si
+nessuno
 150000
 0.5
 1
 24
 si
+input/rami/brenta_vecchio.csv
 
 CONTENUTO DELLE RIGHE (lette per posizione: non spostarle)
 1      - Tabelle delle sezioni, con la quota del pelo libero in colonna 2, in input/geometria/<caso>/
 2      - Geometria: pendenza, ascissa e talweg di ogni sezione (ed eventualmente argini), in input/geometria/<caso>/
 3      - Idrogramma in ingresso da monte (tempo [s], portata [m3/s])
 4      - File degli affluenti (letto solo se la riga 9 è si), o "nessuno". CSV con l'intestazione nome,idrogramma,sezione
-         e una riga per affluente, da monte a valle; sezione = numero della sezione di sbocco (1 … numero di sezioni),
-         oppure vuota: allora gli affluenti senza sezione sono distribuiti uniformemente lungo il tratto
-         (es. input/idrogrammi/vaia/affluenti.csv)
+         (e, facoltativa, ritardo_[min]) e una riga per affluente, da monte a valle; sezione = numero della sezione di
+         sbocco (1 … numero di sezioni), oppure vuota: allora gli affluenti senza sezione sono distribuiti uniformemente
+         lungo il tratto; ritardo_[min] = tempo con cui l'idrogramma arriva alla sezione (vuoto = 0)
+         (es. input/idrogrammi/vaia/affluenti.csv; per il Brenta completo affluenti_completo.csv di ogni evento)
 5      - Cartella in cui salvare gli output (IC_*.csv e *.csv), creata se non esiste
 6      - Tempo iniziale
 7      - Passo temporale massimo [s]
@@ -37,6 +39,11 @@ CONTENUTO DELLE RIGHE (lette per posizione: non spostarle)
 15     - Serbatoio attivo (solo con tabella): si o no; con si la parte oltre la soglia rientra al ritmo (V − soglia)/T
          anche quando la tabella non chiede rientri (ramo calante), nelle sezioni di rientro
          (valori tarati sui fittizi 1-4 con le tabelle S_50m_q2: 150000, 0.5, 1, 32, si; vedi calibrazione_scambio/)
+16     - Ramo secondario: file del ramo o "nessuno" (vuota = nessuno). CSV con l'intestazione
+         nome,asta,sezione_diversione,sezione_rientro,portata_portata e una riga; le sezioni del ramo sono quelle con
+         quell'asta in topologia_sezioni.csv (accanto alla geometria) e devono essere le ultime; diversione e rientro
+         sono nomi di sezioni del principale (es. input/rami/brenta_vecchio.csv, con le geometrie Brenta/Brenta_completo_*
+         e Brenta/Brenta_caldonazzo_borgo). Gli output del ramo vanno in <cartella della riga 5>/ramo
 Fino al formato con il file degli affluenti (righe 3-21 idrogrammi, 22 output, 23 Ks) le righe erano 33: le vecchie
 configurazioni qui sotto usano formati ancora precedenti.
 

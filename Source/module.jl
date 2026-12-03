@@ -5,12 +5,13 @@
 # riga 10 scambio laterale con la piana (sfioro, tabella o nessuno), righe 11-13 parametri del serbatoio
 # della piana per lo scambio 'tabella': soglia [m3], tempo di svuotamento [h] e ritardo [h], riga 14 tempo
 # di rilascio lento della parte sotto la soglia [h], riga 15 serbatoio attivo (si/no: la parte oltre la
-# soglia rientra anche quando la tabella non chiede rientri). Numero di righe e di colonne delle tabelle,
+# soglia rientra anche quando la tabella non chiede rientri), riga 16 file del ramo secondario o "nessuno"
+# (vuota = nessuno, così i settings.txt a 15 righe restano validi). Numero di righe e di colonne delle tabelle,
 # numero di sezioni e numero di affluenti sono ricavati direttamente dai file di input
 function INITIAL_SETTINGS!()
-    # Legge le prime 15 righe e rimuove spazi
+    # Legge le prime 16 righe e rimuove spazi (readline restituisce "" a fine file)
     righe = open("settings.txt", "r") do f
-        [strip(readline(f)) for _ in 1:15]
+        [strip(readline(f)) for _ in 1:16]
     end
     # Parsing dei dati
     parametri_sezioni = righe[1]
@@ -37,35 +38,81 @@ function INITIAL_SETTINGS!()
     isfile(file_monte) || error("Riga 3 di settings.txt: idrogramma di monte '$file_monte' non trovato")
 
     # Affluenti dal file della riga 4, letto solo se sono attivi
-    aff_nomi, aff_file, aff_sez = con_affluenti ? READ_TRIBUTARIES(file_affluenti, imax) : (String[], String[], Int[])
+    aff_nomi, aff_file, aff_sez, aff_rit = con_affluenti ? READ_TRIBUTARIES(file_affluenti, imax) :
+                                                           (String[], String[], Int[], Float64[])
 
-    return Parametri(parametri_sezioni, local_slope, file_monte, aff_nomi, aff_file, aff_sez, output_dir,
+    # Ramo secondario dal file della riga 16
+    ramo = READ_BRANCH(righe[16], local_slope, imax)
+
+    return Parametri(parametri_sezioni, local_slope, file_monte, aff_nomi, aff_file, aff_sez, aff_rit, ramo, output_dir,
                      time, dtmax, Nmax, con_affluenti, scambio, V_soglia, T_piana, tau_piana, T_lento,
                      piana_attiva, n_row, imax, n_col)
 end
 
-# Legge il file degli affluenti (riga 4 di settings.txt): CSV con l'intestazione nome,idrogramma,sezione e una
-# riga per affluente, da monte a valle. idrogramma è il percorso del file (come quelli di settings.txt);
+# Legge il file degli affluenti (riga 4 di settings.txt): CSV con l'intestazione nome,idrogramma,sezione[,ritardo_[min]]
+# e una riga per affluente, da monte a valle. idrogramma è il percorso del file (come quelli di settings.txt);
 # sezione è il numero della sezione di sbocco (1 … imax) e può restare vuota: allora la sezione è scelta in
-# automatico, distribuendo gli affluenti uniformemente lungo il tratto. "nessuno" vuol dire nessun affluente.
-# Ogni errore indica la riga del file
+# automatico, distribuendo gli affluenti uniformemente lungo il tratto. ritardo_[min] (colonna facoltativa, anche
+# vuota = 0) è il tempo con cui l'idrogramma arriva alla sezione: in simulazione l'affluente al tempo t porta la
+# portata dell'idrogramma al tempo t − ritardo. "nessuno" vuol dire nessun affluente. Ogni errore indica la riga del file
 function READ_TRIBUTARIES(filename, imax)
-    nomi, file, sez = String[], String[], Int[]
-    lowercase(filename) in ("nessuno", "") && return nomi, file, sez
+    nomi, file, sez, rit = String[], String[], Int[], Float64[]
+    lowercase(filename) in ("nessuno", "") && return nomi, file, sez, rit
     isfile(filename) || error("Riga 4 di settings.txt: file degli affluenti '$filename' non trovato")
     for (n, line) in enumerate(eachline(filename))
         (n == 1 || isempty(strip(line))) && continue   # intestazione e righe vuote
         c = String.(strip.(split(line, ',')))
         length(c) == 2 && push!(c, "")
-        length(c) == 3 || error("Riga $n di '$filename': servono 3 colonne (nome,idrogramma,sezione), trovate $(length(c))")
+        length(c) == 3 && push!(c, "")
+        length(c) == 4 || error("Riga $n di '$filename': servono 3 o 4 colonne (nome,idrogramma,sezione[,ritardo_[min]]), trovate $(length(c))")
         isempty(c[1]) && error("Riga $n di '$filename': manca il nome dell'affluente")
         isfile(c[2]) || error("Riga $n di '$filename': idrogramma '$(c[2])' dell'affluente $(c[1]) non trovato")
         s = isempty(c[3]) ? 0 : tryparse(Int, c[3])
         (s === nothing || (!isempty(c[3]) && !(1 <= s <= imax))) &&
             error("Riga $n di '$filename': sezione '$(c[3])' dell'affluente $(c[1]) non valida, serve un numero da 1 a $imax o niente")
-        push!(nomi, c[1]); push!(file, c[2]); push!(sez, s)
+        r = isempty(c[4]) ? 0.0 : tryparse(Float64, c[4])
+        (r === nothing || r < 0) &&
+            error("Riga $n di '$filename': ritardo '$(c[4])' dell'affluente $(c[1]) non valido, serve un numero di minuti non negativo o niente")
+        push!(nomi, c[1]); push!(file, c[2]); push!(sez, s); push!(rit, 60.0*r)
     end
-    return nomi, file, sez
+    return nomi, file, sez, rit
+end
+
+# Legge il file del ramo secondario (riga 16 di settings.txt): CSV con l'intestazione
+# nome,asta,sezione_diversione,sezione_rientro,portata_portata e una riga. Le sezioni del ramo sono quelle con
+# quell'asta in topologia_sezioni.csv (nella cartella della geometria, riga 2): devono essere le ultime, una dopo
+# l'altra; tutte le altre formano il canale principale. sezione_diversione è la sezione del principale da cui esce il
+# ramo (la portata è letta sull'interfaccia a monte), sezione_rientro quella in cui rientra (nomi di
+# topologia_sezioni.csv); portata_portata è la curva che dà la portata del ramo in funzione di quella del principale.
+# "nessuno" o riga vuota: nessun ramo, tutte le sezioni formano un solo canale come prima
+function READ_BRANCH(filename, local_slope, imax)
+    nessuno = (attivo = false, nome = "", prima = imax + 1, sez_div = 0, sez_rientro = 0, file_qq = "")
+    lowercase(filename) in ("nessuno", "") && return nessuno
+    isfile(filename) || error("Riga 16 di settings.txt: file del ramo secondario '$filename' non trovato")
+    righe = [String.(strip.(split(l, ','))) for l in readlines(filename)[2:end] if !isempty(strip(l))]
+    length(righe) == 1 || error("'$filename': serve una sola riga dopo l'intestazione, trovate $(length(righe))")
+    c = righe[1]
+    length(c) == 5 || error("'$filename': servono 5 colonne (nome,asta,sezione_diversione,sezione_rientro,portata_portata), trovate $(length(c))")
+    nome, asta, s_div, s_rie, file_qq = c
+    isfile(file_qq) || error("'$filename': curva portata-portata '$file_qq' non trovata")
+
+    f_top = joinpath(dirname(local_slope), "topologia_sezioni.csv")
+    isfile(f_top) || error("Con il ramo secondario serve $f_top (section,nome,asta,...) accanto alla geometria")
+    top = [String.(strip.(split(l, ','))) for l in readlines(f_top)[2:end] if !isempty(strip(l))]
+    length(top) == imax || error("$f_top ha $(length(top)) sezioni, la geometria ne ha $imax")
+    nomi = [t[2] for t in top]; aste = [t[3] for t in top]
+    sez = findall(==(asta), aste)
+    isempty(sez) && error("$f_top: nessuna sezione con asta '$asta' (ramo $nome)")
+    prima = sez[1]
+    (sez == prima:imax && prima >= 3 && length(sez) >= 2) ||
+        error("$f_top: le sezioni del ramo $nome (asta '$asta') devono essere le ultime, una dopo l'altra, almeno 2, " *
+              "con almeno 2 sezioni del principale prima")
+    sez_div = findfirst(==(s_div), nomi); sez_rientro = findfirst(==(s_rie), nomi)
+    (sez_div === nothing || !(2 <= sez_div < prima)) &&
+        error("'$filename': sezione di diversione '$s_div' non trovata nel canale principale (sezioni 2-$(prima-1))")
+    (sez_rientro === nothing || !(1 <= sez_rientro < prima) || sez_rientro == sez_div) &&
+        error("'$filename': sezione di rientro '$s_rie' non trovata nel canale principale o uguale a quella di diversione")
+    return (attivo = true, nome = nome, prima = prima, sez_div = sez_div, sez_rientro = sez_rientro, file_qq = file_qq)
 end
 
 # Legge un numero non negativo da settings.txt

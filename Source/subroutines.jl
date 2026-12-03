@@ -91,6 +91,22 @@ end
     end
 end
 
+# Derivata dell'area rispetto alla quota per la sezione k, usata nel Newton: la pendenza Ω_s (colonna 4)
+# della riga trovata dall'ultima READ_VALUES della stessa sezione (va chiamata dopo, con la stessa quota).
+# Sotto la prima quota l'area è costante e la derivata è 0; oltre l'ultima quota la pendenza dell'ultimo
+# tratto, come l'estrapolazione di READ_VALUES. Rispetto a W è coerente con l'area della tabella, quindi
+# conserva il volume: con W sul Brenta completo il bilancio del riempimento non si chiude.
+@inline function AREA_SLOPE(data, ys, first_row, last_row, k, eta)
+    @inbounds begin
+        lo = first_row[k]
+        hi = first_row[k+1] - 1
+        eta < ys[lo] && return 0.0
+        r = last_row[k]
+        r == hi && return hi > lo ? (data[3,hi] - data[3,hi-1])/(ys[hi] - ys[hi-1]) : data[4,hi]
+        return data[4,r]
+    end
+end
+
 # Aggiorna area, β, denominatore di γ e raggio idraulico in tutte le sezioni,
 # leggendoli dalle tabelle in base alla quota eta corrente
 function BARYCENTERS!(imax, data_depth, ys, first_row, last_row, eta,
@@ -253,6 +269,36 @@ function HYDROGRAPH_END_TIME(hydro)
 end
 
 
+
+# Portata di un affluente al tempo time + dt con il ritardo rit [s]: quella dell'idrogramma al tempo time + dt − rit.
+# Finché l'idrogramma non è ancora arrivato (time + dt − rit non oltre il primo tempo) vale la prima portata.
+# Con rit = 0 è LAGRANGE_INTERPOLATION! come prima
+function DELAYED_INFLOW(tk, Qk, time, dt, rit)
+    t = time - rit
+    t + dt <= tk[1] && return Qk[1]
+    return LAGRANGE_INTERPOLATION!(length(tk), tk, Qk, t, dt)
+end
+
+# Legge la curva portata-portata del ramo secondario (file del ramo, riga 16 di settings.txt): CSV con
+# intestazione; colonna 2 portata del principale prima della diversione, colonna 3 portata del ramo [m3/s].
+# Le portate del principale devono crescere
+function READ_QQ(filename)
+    righe = [split(l, ',') for l in readlines(filename)[2:end] if !isempty(strip(l))]
+    Qm = [parse(Float64, r[2]) for r in righe]; Qv = [parse(Float64, r[3]) for r in righe]
+    length(Qm) >= 2 && all(diff(Qm) .> 0) ||
+        error("'$filename': servono almeno 2 righe con la portata del principale (colonna 2) crescente")
+    return (Qm = Qm, Qv = Qv)
+end
+
+# Portata del ramo per la portata Q del principale: interpolazione lineare della curva; zero per Q ≤ 0;
+# oltre l'ultimo punto la stessa frazione dell'ultimo punto
+function INTERP_QQ(qq, Q)
+    Q <= 0.0 && return 0.0
+    Q >= qq.Qm[end] && return qq.Qv[end] / qq.Qm[end] * Q
+    Q <= qq.Qm[1] && return qq.Qv[1] / max(qq.Qm[1], 1e-12) * Q
+    j = searchsortedlast(qq.Qm, Q)
+    return qq.Qv[j] + (qq.Qv[j+1] - qq.Qv[j]) / (qq.Qm[j+1] - qq.Qm[j]) * (Q - qq.Qm[j])
+end
 
 # Calcola la portata dell'idrogramma al tempo time + dt con l'interpolazione di Lagrange su
 # tre punti. Sceglie i punti supponendo un passo temporale costante e tk che parte da zero

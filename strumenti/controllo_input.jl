@@ -13,7 +13,10 @@ using Printf
 p = C.INITIAL_SETTINGS!()
 println("tabelle:   ", p.parametri_sezioni, "  (righe ", p.n_row, ", colonne ", p.n_col, ")")
 println("geometria: ", p.local_slope, "  (sezioni ", p.imax, ")")
-println("affluenti: ", p.con_affluenti ? (isempty(p.aff_nomi) ? "nessuno" : join(p.aff_nomi .* " (" .* ifelse.(p.aff_sez .> 0, string.(p.aff_sez), "auto") .* ")", ", ")) : "spenti")
+descr_aff(j) = string(p.aff_nomi[j], " (", p.aff_sez[j] > 0 ? p.aff_sez[j] : "auto",
+                      p.aff_rit[j] > 0 ? ", ritardo $(round(p.aff_rit[j]/60, digits = 1)) min" : "", ")")
+println("affluenti: ", p.con_affluenti ? (isempty(p.aff_nomi) ? "nessuno" : join(descr_aff.(eachindex(p.aff_nomi)), ", ")) : "spenti")
+println("ramo:      ", p.ramo.attivo ? "$(p.ramo.nome), sezioni $(p.ramo.prima)-$(p.imax), diversione $(p.ramo.sez_div), rientro $(p.ramo.sez_rientro), curva $(p.ramo.file_qq)" : "nessuno")
 println("output:    ", p.output_dir, "  | dt massimo ", p.dtmax, " s")
 g = C.LOAD_GEOMETRY(p.local_slope, p.imax)
 data = permutedims(C.LOAD_SECTION_TABLES(p.parametri_sezioni, p.n_row, p.n_col))

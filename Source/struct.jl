@@ -1,6 +1,6 @@
 # Parametri della simulazione letti da settings.txt; n_row, n_col e imax sono ricavati dai file di input.
-# Gli affluenti vengono dal file della riga 4 di settings.txt: nomi, idrogrammi e sezioni di ingresso, da monte a valle
-# (vettori vuoti se gli affluenti sono spenti o se il file è "nessuno")
+# Gli affluenti vengono dal file della riga 4 di settings.txt: nomi, idrogrammi, sezioni di ingresso e ritardi, da monte
+# a valle (vettori vuoti se gli affluenti sono spenti o se il file è "nessuno"); il ramo secondario dal file della riga 16
 struct Parametri
     parametri_sezioni  ::String
     local_slope        ::String
@@ -8,6 +8,9 @@ struct Parametri
     aff_nomi           ::Vector{String}  # affluenti: nomi
     aff_file           ::Vector{String}  # affluenti: idrogrammi
     aff_sez            ::Vector{Int}     # affluenti: sezione di ingresso (0 = scelta in automatico, distribuzione uniforme)
+    aff_rit            ::Vector{Float64} # affluenti: ritardo con cui l'idrogramma arriva alla sezione [s] (0 = nessuno)
+    ramo               ::NamedTuple      # ramo secondario (riga 16 di settings.txt): attivo, nome, sezioni, diversione,
+                                         # rientro e curva portata-portata (vedi READ_BRANCH)
     output_dir         ::String
     time               ::Float64
     dtmax              ::Float64

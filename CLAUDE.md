@@ -157,7 +157,8 @@ compilazione; con 120 sezioni (50 m) 2-3 s di calcolo per 24-39 h simulate.
 | `settings.txt` | Configurazione della simulazione (vedi sotto) |
 | `input/geometria/<caso>/` | Tabelle delle sezioni e geometria; per il Test_Brenta `Test_Brenta/S_200m/`, `Test_Brenta/S_50m/` (scalini a circa 5 m³/s, quella dei risultati salvati in `output/S_50m`), `Test_Brenta/S_50m_q2/` (scalini a 2 m³/s, con le colonne ΔQ: serve per lo scambio `tabella`) e `Test_Brenta/S_50m_beta/` (β dal 2D, tenuta da parte). Quelle a 50 m le scrive direttamente `calcolo_tabelle_daBM` |
 | `input/idrogrammi/<evento>/` | Tutti gli idrogrammi di un evento (`t [s], Q [m3/s]`): monte, affluenti e il loro elenco `affluenti.csv` (vedi "Idrogrammi di un evento" in "Formato degli input") |
-| `input/hq_relations/` | Scale di deflusso dei manufatti, `quota [m s.l.m.], portata [m³/s]` senza intestazione (vedi "Scale di deflusso dei manufatti"). Nessuna è usata dal modello; `hq_P17_dtm.csv` la usava il prototipo del ponte (vedi "Ponte P17") |
+| `input/rami/` | File del ramo secondario (riga 16 di `settings.txt`): `brenta_vecchio.csv` (vedi "Ramo secondario") |
+| `input/hq_relations/` | Scale di deflusso dei manufatti, `quota [m s.l.m.], portata [m³/s]` senza intestazione (vedi "Scale di deflusso dei manufatti"). Nessuna è usata dal modello; `hq_P17_dtm.csv` la usava il prototipo del ponte (vedi "Ponte P17"). C'è anche `qq_diversione.csv`, la curva portata-portata della diversione del Brenta Vecchio (colonna 2 portata del Brenta a monte, colonna 3 portata del ramo), usata dal ramo secondario |
 | `output/<caso>/` | Risultati (`IC_*.csv`, `*.csv`) e grafici; i fittizi sono raggruppati per geometria in `output/S_200m/`, `output/S_50m/` e `output/S_50m_beta/` (prova con β dal 2D); `output/S_50m_hq/` contiene le prove del ponte P17 con il prototipo (descritte in `leggimi.txt`) |
 | `reference/` | Risultati del modello 2D usati come riferimento: portate (`ns_channel_piena_discharge.csv`, `ns_50_fittizio_N_discharge.csv`) e, per i fittizi, livelli (`ns_50_fittizio_N_wse.csv`, colonne `WSE_S0050 [m]` … `WSE_S6000 [m]`). Quelli dei fittizi vengono da `../Test_Brenta/results/inputs/ns_50_fittizio_N_results.h5` (mesh nuova, vedi "Scenari fittizi"); i livelli sono estratti con `strumenti/estrai_wse_2D.jl`. `ns_50_scalini_discharge.csv` e `ns_50_scalini_wse.csv` sono le portate e i livelli degli scalini a 2 m³/s (52 righe, ogni 10 h) |
 | ~~`calcolo_tabelle_daBM/`~~ | **Non è più nel repository** (da `9a39823`): la costruzione delle tabelle 1D dai risultati 2D è diventata un processo indipendente, fuori da questa cartella. Le tabelle già costruite restano in `input/geometria/` (vedi "Costruzione delle tabelle") |
@@ -167,7 +168,8 @@ compilazione; con 120 sezioni (50 m) 2-3 s di calcolo per 24-39 h simulate.
 
 ## settings.txt
 
-Letto **per posizione** (15 righe, non spostarle; dopo ci sono la legenda e vecchie configurazioni):
+Letto **per posizione** (16 righe, non spostarle; dopo ci sono la legenda e vecchie configurazioni; la riga 16 vuota
+vale `nessuno`, quindi i file a 15 righe restano validi):
 
 | Riga | Contenuto |
 |---|---|
@@ -186,6 +188,7 @@ Letto **per posizione** (15 righe, non spostarle; dopo ci sono la legenda e vecc
 | 13 | Serbatoio della piana: ritardo τ [h] |
 | 14 | Serbatoio della piana: rilascio lento della parte sotto la soglia [h] (0 = resta nella piana) |
 | 15 | Serbatoio attivo: `si` o `no` (la parte oltre la soglia rientra anche quando la tabella non chiede rientri) |
+| 16 | File del ramo secondario (es. `input/rami/brenta_vecchio.csv`) o `nessuno` (vedi "Ramo secondario") |
 
 - Fino a `d8966ad` le righe erano 33: 3-13 e 15-21 gli idrogrammi dei 18 affluenti con nomi fissi nel codice, 14 il
   monte, 22 l'output, 23 il Ks (non più usato, tolto), 24-33 come le attuali 6-15. Le simulazioni e le descrizioni più
@@ -194,13 +197,17 @@ Letto **per posizione** (15 righe, non spostarle; dopo ci sono la legenda e vecc
   (`FILE_SIZE`, `READ_TRIBUTARIES`): non serve più il vecchio `struttura_output.txt`.
 - L'idrogramma di monte deve esistere; quelli degli affluenti solo se gli affluenti sono attivi.
 - La durata simulata è il tempo finale **più breve** tra gli idrogrammi letti.
-- Il `settings.txt` committato è la configurazione di lavoro: geometria `input/geometria/Test_Brenta/S_50m_q2/`,
-  dt massimo 60 s, affluenti spenti (riga 4 su `input/idrogrammi/vaia/affluenti.csv`), scambio `tabella` (righe 11-15:
-  150000, 0.5, 1, 24, `si`), con l'ultima prova: idrogramma `fittizio_4`, output in
-  `output/Volume_in_out/svuotamento_24h/fittizio_4`, rilascio lento 24 h. Il valore tarato del rilascio lento resta
-  32 h (`svuotamento_32h`, di poco migliore: vedi "Scambio laterale con la piana"). I risultati in
-  `output/Volume_in_out/svuotamento_32h/` e `svuotamento_24h/` sono fatti con questa configurazione (righe 3, 5 e 14 a
-  parte; nel formato a 33 righe, che dà gli stessi risultati byte per byte).
+- Il `settings.txt` committato è la configurazione di lavoro sul **Brenta completo**: tabelle Engelund
+  `input/geometria/Brenta/Brenta_completo_40_EN/`, piena di Vaia (`input/idrogrammi/vaia/Caldonazzo.csv`) con i 18
+  affluenti di `vaia/affluenti_completo.csv` accesi, output in `output/Brenta_completo_40_EN/vaia`, dt massimo 60 s,
+  scambio `nessuno` (righe 11-15 lasciate a 150000, 0.5, 1, 24, `si`), ramo secondario attivo
+  (`input/rami/brenta_vecchio.csv`).
+- La configurazione precedente, sul Test_Brenta, era: geometria `Test_Brenta/S_50m_q2/`, affluenti spenti, scambio
+  `tabella` (150000, 0.5, 1, 24, `si`), idrogramma `fittizio_4`, output `output/Volume_in_out/svuotamento_24h/fittizio_4`
+  (righe 1-5 e 9-10 da rimettere, riga 16 `nessuno`). Il valore tarato del rilascio lento resta 32 h
+  (`svuotamento_32h`, di poco migliore: vedi "Scambio laterale con la piana"). I risultati in
+  `output/Volume_in_out/svuotamento_32h/` e `svuotamento_24h/` sono fatti con quella configurazione e con W nel Newton
+  (righe 3, 5 e 14 a parte; nel formato a 33 righe, che dà gli stessi risultati byte per byte).
   I risultati in `output/S_50m/fittizio_N` sono invece con la geometria `S_50m` e lo scambio `sfioro`
   (righe 1-2 su `S_50m`, riga 10 `sfioro`), fatti in una copia temporanea. Per gli
   altri fittizi cambiare righe 3 e 5. Prima di lanciare controllare sempre righe 1-5 e 9:
@@ -261,7 +268,11 @@ Formato degli idrogrammi (monte e affluenti):
 ```
 
 Struttura di `affluenti.csv`:
-- CSV con la riga di intestazione **`nome,idrogramma,sezione`** e poi **una riga per affluente, da monte a valle**;
+- CSV con la riga di intestazione **`nome,idrogramma,sezione`** (più, facoltativa, **`ritardo_[min]`**) e poi **una riga
+  per affluente, da monte a valle**;
+- `ritardo_[min]`: tempo con cui l'idrogramma arriva alla sezione (vuoto o assente = 0). In simulazione l'affluente al
+  tempo t porta la portata dell'idrogramma al tempo t − ritardo (la prima portata finché non è arrivato:
+  `DELAYED_INFLOW`); nel riempimento conta solo la prima portata. Con ritardo 0 i risultati sono quelli di prima;
 - il numero di affluenti è il numero di righe: nessun limite e nessuna modifica al codice;
 - `nome`: un nome qualunque, usato nei messaggi;
 - `idrogramma`: percorso del file **relativo alla cartella del progetto** (come in `settings.txt`), quindi
@@ -293,6 +304,15 @@ Le cartelle di oggi seguono la regola solo in parte:
 - `fittizio_1` … `fittizio_4` e `prova_tratto_brenta` hanno solo l'idrogramma di monte (`piena.csv`), perché sono stati
   usati sempre con gli affluenti spenti. Per usarli con degli affluenti vanno aggiunti nella cartella, con il loro
   `affluenti.csv`.
+- `vaia`, `piena_novembre`, `piena_aprile` e `piena_gennaio` hanno `affluenti_completo.csv` per le geometrie
+  `Brenta/Brenta_completo_*` (stessa numerazione delle sezioni): i 18 affluenti fino alla fine del dominio, con
+  sezioni e ritardi presi dall'elenco di `Resoconto_modello_1D.md` (§8, "Note sull'ingresso degli affluenti"):
+  Centa B01950 (40), Levico B02300 (47), Brenta1 B03600 (73), Brenta2 B07600 (153), Brenta3 B11750 (236),
+  BrentaNuovo B15050 (302), BrentaVecchio2 B15150 (304, 20 min), BrentaVecchio3 B15150 (304, 5 min),
+  Moggio B17800 (357, 5 min), Ceggio B17950 (360, 4 min), Maso B21150 (424, 15 min), Chieppena B21500 (431, 5 min),
+  Brenta4 B23050 (462), Brenta5 B26950 (540), Brenta6 B30400 (609, 10 min), Grigno B32400 (649), e nel ramo
+  BrentaVecchio1 V00350 (685) e BrentaVecchio4 V02750 (733). `vaia/affluenti_caldonazzo_borgo.csv` è l'analogo per la
+  geometria `Brenta/Brenta_caldonazzo_borgo` (fino a Borgo, numerazione diversa nel ramo).
 
 **Output** (separati da spazi, una riga per passo temporale):
 - `Q.csv`: portate alle **interfacce** (imax+1 valori: l'ultimo è l'uscita);
@@ -312,6 +332,11 @@ Le cartelle di oggi seguono la regola solo in parte:
 
 - Schema **semi-implicito**: avvezione esplicita (flusso tipo Rusanov), attrito implicito,
   equazione della quota risolta con Newton e algoritmo di Thomas (tridiagonale).
+- **Derivata dell'area nel Newton:** `dΩ/dη` è la pendenza Ω_s della tabella (`AREA_SLOPE`, `subroutines.jl`: colonna 4
+  della riga in uso, 0 sotto la prima quota, ultimo tratto oltre l'ultima), non più la larghezza W (colonna 9). È
+  coerente con l'area della tabella: con W sul Brenta completo il riempimento non chiudeva il bilancio
+  ingressi-uscita. I risultati salvati fino a `a929a75` (Test_Brenta, `output/`, `calibrazione_scambio/`) sono fatti
+  con W.
 - **Lettura delle tabelle** (`READ_VALUES`): le tabelle sono trasposte (`data[colonna, riga]`, più
   veloce in Julia) e la riga si cerca con `FIND_ROW`, che parte dall'ultima riga usata e altrimenti
   usa la ricerca binaria. Interpolazione lineare con le colonne `_s`. Sotto la prima quota si usa la
@@ -359,10 +384,14 @@ Le cartelle di oggi seguono la regola solo in parte:
    `dt_riempimento = 5` s.
 3. **Arresto** quando valgono tutte insieme:
    - sono passati almeno `T_assestamento = 3600` s;
-   - la portata non cambia più (`|q − qn| < 0,01` in tutte le celle);
    - il livello è fermo: ogni `T_fermo = 1800` s si confronta con quello di inizio finestra, e deve
-     essere cambiato meno di `tol_fermo = 1 mm` in tutte le sezioni;
+     essere cambiato meno di `tol_fermo = 0,1 m` in tutte le sezioni;
    - l'uscita è uguale agli ingressi (monte + affluenti − sfioro) entro lo 0,1%.
+
+   Fino a `a929a75` si chiedeva anche `|q − qn| < 0,01` in tutte le celle e `tol_fermo` era 1 mm: sul Brenta completo
+   il riempimento non si chiudeva (oscillazioni locali, per esempio B13000-B13450, e una differenza fissa di circa
+   7,7 m³/s nelle celle del Centa). È il criterio `ICCRIT=livelli`, `ICTOL=0.1` delle prove sul Brenta completo.
+   Le descrizioni del riempimento sul Test_Brenta qui sotto si riferiscono al criterio vecchio.
 
    Poi tempo e contatori ripartono da zero e inizia la simulazione vera.
 
@@ -398,8 +427,9 @@ la partenza cumulata non è l'equilibrio. Per partire ancora più vicini servire
   di colonne sbagliato fermano il programma con il numero di riga.
 - Quelli con picco ≥ 10 m³/s entrano su 3 sezioni (`semi_aff`, `ncel_aff`), gli altri su una.
 - Entrano solo come sorgente nella continuità (`rhs += dt/dx * Q_aff`), senza quantità di moto.
-  `TRIBUTARY_INFLOW!` (`subroutines.jl`) distribuisce le portate degli affluenti sulle celle; in
-  simulazione si interpolano con `LAGRANGE_INTERPOLATION!` al tempo `time + dt`.
+  `CHANNEL_TRIBUTARIES!` (nel solutore) distribuisce le portate degli affluenti sulle celle del loro canale; in
+  simulazione si interpolano con `LAGRANGE_INTERPOLATION!` al tempo `time + dt − ritardo` (`DELAYED_INFLOW`, colonna
+  facoltativa `ritardo_[min]` del file degli affluenti).
 - Si accendono e spengono con la **riga 9 di `settings.txt`** (`con_affluenti` in `Parametri`), che
   vale per stato iniziale, riempimento e simulazione. Con `no` il file degli affluenti non viene letto.
 - **Verifica del passaggio al file** (copie temporanee, codice prima e dopo): con i 18 affluenti senza sezione i
@@ -409,6 +439,38 @@ la partenza cumulata non è l'equilibrio. Per partire ancora più vicini servire
 - **Affluenti e scambio `tabella` insieme divergono** (già con il codice precedente): nel `fittizio_1` con i 18
   affluenti Vaia il passo va quasi a zero (circa 230 000 passi) e l'errore del bilancio esplode. Con `sfioro` la prova
   limitata a 3000 passi è regolare. Da capire.
+
+## Ramo secondario (Brenta Vecchio)
+
+Nella geometria completa del Brenta (`Brenta/Brenta_completo_*`, 738 sezioni) e in `Brenta/Brenta_caldonazzo_borgo`
+(414) le sezioni con asta `V` in `topologia_sezioni.csv` sono il Brenta Vecchio, che si stacca dal Brenta tra B13200 e
+B13250 e rientra in B16100. Si attiva con la riga 16 di `settings.txt`, che punta a un file del ramo (CSV, una riga):
+
+```
+nome,asta,sezione_diversione,sezione_rientro,portata_portata
+BrentaVecchio,V,B13250,B16100,input/hq_relations/qq_diversione.csv
+```
+
+- `READ_BRANCH` (`module.jl`) legge il file e `topologia_sezioni.csv` (nella cartella della geometria): le sezioni del
+  ramo devono essere le ultime e consecutive (678-738 nella completa, 355-414 in Caldonazzo-Borgo), tutte le altre
+  formano il principale; diversione e rientro sono nomi di sezioni del principale (266 e 323 in entrambe).
+- Il solutore tratta ogni canale con le stesse funzioni (`Canale`, `INTERFACES!`, `SOLVE_CHANNEL!` nel solutore) e lo
+  stesso schema: dt comune ai due canali (il minimo dei due Courant), poi **prima il ramo e poi il principale**, anche
+  nel riempimento.
+- **Monte del ramo:** la portata della curva `qq_diversione.csv` (interpolazione lineare; oltre l'ultimo punto la
+  stessa frazione) per la portata del principale sull'interfaccia a monte della cella di diversione, al passo
+  precedente (`INTERP_QQ`). Il principale la perde nella cella di diversione (sorgente negativa nella continuità).
+- **Valle del ramo trasparente:** uscita di moto uniforme come il principale; quello che esce entra nel principale
+  nella cella di rientro, nello stesso passo.
+- Le celle di diversione e di rientro non scambiano con la piana (`senza_scambio`); il serbatoio della piana è unico
+  per i due canali. Gli affluenti con sezione nel ramo entrano nel ramo, e quelli su 3 celle non escono dal canale.
+- Stato iniziale: prima il ramo, con la diversione data da monte più affluenti entrati prima della diversione, poi il
+  principale. Arresto del riempimento: portata e livello fermi in tutti e due i canali, uscita del principale uguale
+  agli ingressi. Bilancio di massa: volume di tutti e due i canali (diversione e rientro si annullano).
+- Output del principale nella cartella della riga 5, del ramo in `<cartella>/ramo/` (stessi file). Gli strumenti in
+  `strumenti/` leggono solo il principale, e con il ramo la geometria ha più sezioni delle colonne di `eta.csv`: non
+  sono ancora adattati.
+- Senza ramo (riga 16 `nessuno` o vuota) c'è un solo canale con tutte le sezioni e i risultati sono quelli di prima.
 
 ## Scambio laterale con la piana (esondazione e rientro)
 
@@ -1214,8 +1276,8 @@ scalini (`InputFolder`) e dove scrivere (`OutputFolder`, `ModelFolder`):
   - `THOMAS_ALGORITHM!` alloca due vettori a ogni chiamata;
   - `strumenti/controllo_input.jl` calcola il tirante iniziale con la sola portata di monte e un
     minimo di 10 cm, non con la partenza cumulata (stampa gli affluenti letti dal file);
-  - `exp_dt` resta nel codice ma non è più usato;
-  - gli strumenti leggono solo le prime 15 righe di `settings.txt` e non sanno dello scambio `tabella`.
+  - gli strumenti leggono solo le prime 15 righe di `settings.txt` e non sanno dello scambio `tabella` né del ramo
+    secondario (`controllo_input.jl` stampa ramo e ritardi degli affluenti).
 
 ## Ultimo commit descritto
 
