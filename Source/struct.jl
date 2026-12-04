@@ -25,4 +25,5 @@ struct Parametri
     n_row              ::Int
     imax               ::Int
     n_col              ::Int
+    dt_output          ::Float64  # intervallo di salvataggio degli output [s] (riga 17 di settings.txt, vuota = 900)
 end

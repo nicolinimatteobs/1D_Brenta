@@ -6,12 +6,13 @@
 # della piana per lo scambio 'tabella': soglia [m3], tempo di svuotamento [h] e ritardo [h], riga 14 tempo
 # di rilascio lento della parte sotto la soglia [h], riga 15 serbatoio attivo (si/no: la parte oltre la
 # soglia rientra anche quando la tabella non chiede rientri), riga 16 file del ramo secondario o "nessuno"
-# (vuota = nessuno, così i settings.txt a 15 righe restano validi). Numero di righe e di colonne delle tabelle,
+# (vuota = nessuno, così i settings.txt a 15 righe restano validi), riga 17 intervallo di salvataggio degli output [s]
+# (vuota = 900, 15 minuti). Numero di righe e di colonne delle tabelle,
 # numero di sezioni e numero di affluenti sono ricavati direttamente dai file di input
 function INITIAL_SETTINGS!()
-    # Legge le prime 16 righe e rimuove spazi (readline restituisce "" a fine file)
+    # Legge le prime 17 righe e rimuove spazi (readline restituisce "" a fine file)
     righe = open("settings.txt", "r") do f
-        [strip(readline(f)) for _ in 1:16]
+        [strip(readline(f)) for _ in 1:17]
     end
     # Parsing dei dati
     parametri_sezioni = righe[1]
@@ -29,6 +30,9 @@ function INITIAL_SETTINGS!()
     tau_piana         = 3600.0 * PARSE_NON_NEGATIVO(righe[13], "riga 13 di settings.txt (ritardo, ore)")
     T_lento           = 3600.0 * PARSE_NON_NEGATIVO(righe[14], "riga 14 di settings.txt (rilascio lento, ore)")
     piana_attiva      = PARSE_SI_NO(righe[15], "riga 15 di settings.txt (serbatoio attivo)")
+    dt_output         = isempty(righe[17]) ? 900.0 :
+                        PARSE_NON_NEGATIVO(righe[17], "riga 17 di settings.txt (intervallo di salvataggio degli output, s)")
+    dt_output > 0 || error("Riga 17 di settings.txt: l'intervallo di salvataggio degli output deve essere maggiore di 0")
 
     # Dimensioni lette dai file: righe e colonne delle tabelle, sezioni dal file della geometria
     n_row, n_col = FILE_SIZE(parametri_sezioni)
@@ -46,7 +50,7 @@ function INITIAL_SETTINGS!()
 
     return Parametri(parametri_sezioni, local_slope, file_monte, aff_nomi, aff_file, aff_sez, aff_rit, ramo, output_dir,
                      time, dtmax, Nmax, con_affluenti, scambio, V_soglia, T_piana, tau_piana, T_lento,
-                     piana_attiva, n_row, imax, n_col)
+                     piana_attiva, n_row, imax, n_col, dt_output)
 end
 
 # Legge il file degli affluenti (riga 4 di settings.txt): CSV con l'intestazione nome,idrogramma,sezione[,ritardo_[min]]

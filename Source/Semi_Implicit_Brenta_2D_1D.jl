@@ -9,6 +9,9 @@
 # Le due portate scambiate entrano nella sola continuità del principale, come gli affluenti. Senza ramo il solutore
 # è quello di prima, con un solo canale fatto da tutte le sezioni.
 
+# Tolleranza del ciclo di Newton sui livelli: norma del residuo della continuità [m2]
+const TOL_NEWTON = 1e-9
+
 # Un canale: le sue sezioni (numeri globali, righe delle tabelle e della geometria), gli array dello schema e le sorgenti
 mutable struct Canale{T<:NamedTuple, O<:NamedTuple}
     nome::String
@@ -62,8 +65,9 @@ function CHANNEL_GEOMETRY!(c, data_depth, ys, first_row, last_row)
     end
 end
 
-# Prima parte del passo: grandezze alle interfacce e velocità d'onda massima (c.amax)
-@views function INTERFACES!(c, tol)
+# Prima parte del passo: grandezze alle interfacce e velocità d'onda massima (c.amax).
+# IC == 1 durante il riempimento, 0 durante la simulazione (cambia il calcolo dell'area alle interfacce)
+@views function INTERFACES!(c, tol, IC)
     a = c.a; n = c.imax
     a.A_int[1]     = a.A_b[1]
     a.β_int[1]     = a.β_b[1]
@@ -82,18 +86,18 @@ end
     a.smax[n+1] = abs(a.β_int[n+1] * a.uf[n+1])
     @inbounds @simd for i in 2:n
 
-        # Upwind: area e attrito presi dalla cella a monte invece che dalla media.
-        # Evita il dente di sega a monte degli affluenti quando le celle sono molto più lunghe
-        # del tratto in cui il livello torna al moto uniforme (circa dx > 0,6*y/S), ma è meno
-        # accurato nei tratti profondi
-        a.A_int[i]     = a.q[i] >= 0.0 ? a.A_b[i-1] : a.A_b[i]
+        # Area: upwind (dalla cella a monte) solo durante il riempimento, così una cella non cede più acqua di
+        # quanta ne ha; durante la simulazione media delle due celle. Con l'upwind anche in simulazione, nel tratto
+        # ripido a gradini (sezioni 260-320) con passi oltre ~7 s nasceva un'instabilità che svuotava le celle
+        # (tiranti negativi, portate di migliaia di m3/s); con la media la simulazione è stabile anche con dtmax 60 s
+        a.A_int[i]     = IC == 1 ? (a.q[i] >= 0.0 ? a.A_b[i-1] : a.A_b[i]) : 0.5 * (a.A_b[i] + a.A_b[i-1])
         a.β_int[i]     = 0.5 * (a.β_b[i] + a.β_b[i-1])
+        # Attrito upwind (dalla cella a monte), in entrambe le fasi. Evita il dente di sega a monte degli
+        # affluenti quando le celle sono molto più lunghe del tratto in cui il livello torna al moto uniforme
+        # (circa dx > 0,6*y/S). Non mediarlo in simulazione: con la media la prima cella del ramo (ingresso della
+        # diversione, poco profonda e ripida) riceve l'attrito basso della cella a valle, si svuota e va sotto il fondo
         a.den_γ_int[i] = a.q[i] >= 0.0 ? a.den_γ_b[i-1] : a.den_γ_b[i]
         a.rh_int[i]    = 0.5 * (a.rh_b[i] + a.rh_b[i-1])
-        # Alternativa con la media (upwind sull'area solo durante il riempimento: una cella non cede
-        # più acqua di quanta ne ha). Per riattivarla sostituire le righe di A_int e den_γ_int con:
-        #a.A_int[i]     = IC == 1 ? (a.q[i] >= 0.0 ? a.A_b[i-1] : a.A_b[i]) : 0.5 * (a.A_b[i] + a.A_b[i-1])
-        #a.den_γ_int[i] = 0.5 * (a.den_γ_b[i] + a.den_γ_b[i-1])
 
         a.uf[i]   = a.q[i] * a.A_int[i]/(a.A_int[i]^2 + tol)
         a.smax[i] = abs(a.β_int[i] * a.uf[i])
@@ -166,6 +170,7 @@ end
     CHECK_NAN("termine noto e sorgenti ($(c.nome))", nCS, time, IC; rhs = a.rhs, aa = a.aa, cc = a.cc)
 
     # --- Ciclo Newton ---
+    res_prec = Inf
     @inbounds for iNewton in 1:100
         @inbounds for i in 1:n
             sec = READ_VALUES(data_depth, ys, first_row, last_row, c.sez[i], a.eta[i])
@@ -187,10 +192,12 @@ end
                 a.ff[i] = 0.0
             end
         end
-        res = sqrt(sum(a.ff.^2))
-        if res < tol
-            break
-        end
+        res = sqrt(sum(abs2, a.ff))
+        # Convergenza: residuo [m2] sotto TOL_NEWTON, oppure già piccolo e non più in diminuzione (limite
+        # dell'arrotondamento, ~1e-12–1e-11). Prima la soglia era tol = 1e-14, mai raggiunta: ogni passo faceva
+        # sempre 100 iterazioni, di cui 97 inutili (Newton converge in 2-3)
+        (res < TOL_NEWTON || (res >= res_prec && res < 1e-6)) && break
+        res_prec = res
         THOMAS_ALGORITHM!(n, a.aa, a.cc, a.di, a.ff, a.deta)
         CHECK_NAN("Thomas ($(c.nome)), iterazione di Newton $iNewton", nCS, time, IC; ff = a.ff, di = a.di, deta = a.deta)
         a.eta .= a.eta .- a.deta
@@ -208,14 +215,14 @@ end
     return nothing
 end
 
-@views @inbounds function SEMI_IMPLICIT_BRENTA_2D_1D!()
+@views @inbounds function SEMI_IMPLICIT_BRENTA_2D_1D!()::Cint
 
     # --- INIZIALIZZAZIONE STRUTTURE ---
     params = INITIAL_SETTINGS!()
 
     # --- CREAZIONE ALIAS PER ACCEDERE AI CAMPI DELLE STRUCT ---
     @unpack imax, n_col, n_row, dtmax, Nmax, con_affluenti, scambio, V_soglia, T_piana, tau_piana, T_lento, piana_attiva,
-            parametri_sezioni, local_slope, output_dir, time, aff_sez, aff_rit, ramo = params
+            parametri_sezioni, local_slope, output_dir, time, aff_sez, aff_rit, ramo, dt_output = params
     con_ramo = ramo.attivo
 
     # --- CARICAMENTO DATI SEZIONI (tutte: principale e ramo) ---
@@ -353,6 +360,12 @@ end
         c.a.qn .= c.a.q  # Salva la portata precedente
     end
 
+    # Output ogni dt_output secondi di tempo simulato (riga 17 di settings.txt): il passo viene accorciato per
+    # arrivare esattamente agli istanti di salvataggio t_out. Prima riga: lo stato iniziale
+    for c in canali; WRITE_OUTPUT!(c, time, IC); end
+    t_out    = time + dt_output   # prossimo istante di salvataggio
+    t_scritto = time              # ultimo istante salvato
+
     @time while nCS < Nmax
 
         for c in canali; c.a.qn .= c.a.q; end  # Salva la portata precedente
@@ -366,13 +379,14 @@ end
         end
 
         # --- INTERPOLAZIONE PARAMETRI INTERNI E PASSO TEMPORALE (comune ai canali) ---
-        for c in canali; INTERFACES!(c, tol); end
+        for c in canali; INTERFACES!(c, tol, IC); end
         dt_lim = IC == 1 ? dt_riempimento : dtmax
         dt = dt_lim
         for c in canali
-            dt = min(dt, CFL*c.dx/(c.amax + tol))
+            dt = min(dt, CFL*c.dx/(2*c.amax + tol))
             CHECK_NAN("calcolo di dt ($(c.nome))", nCS, time, IC; dt, uf = c.a.uf, smax = c.a.smax)
         end
+        dt = min(dt, t_out - time)   # non oltre il prossimo istante di salvataggio
 
         if time + dt >= tend
             dt = tend - time
@@ -491,6 +505,7 @@ end
 
         # --- Aggiornamento tempo e counter ---
         time += dt
+        abs(time - t_out) < 1e-6 && (time = t_out)   # arrotondamento: istante di salvataggio raggiunto
         t_tot += dt
         nCS  += 1
         Q_aff_tot = sum(sum(c.Q_aff) for c in canali)  # Somma degli affluenti, per il bilancio
@@ -501,29 +516,20 @@ end
         if IC == 0
             B_monte += dt*P.a.q[1]; B_valle += dt*P.a.q[P.imax+1]; B_aff += dt*Q_aff_tot; B_lat += dt*Q_lat_tot
         end
-        # --- Salvataggio risultati ---
         if nCS % 500 == 0
             println("Time step: ", nCS, " Time: ", @sprintf("%.4f", time), " dt: ", @sprintf("%.6f", dt),
                     con_ramo ? @sprintf("  diversione %.3f m3/s, uscita del ramo %.3f m3/s", Q_div, V.a.q[V.imax+1]) : "")
         end
 
+        # --- Salvataggio risultati: solo agli istanti di salvataggio, ogni dt_output ---
+        if time >= t_out
+            for c in canali; WRITE_OUTPUT!(c, time, IC); end
+            t_scritto = time
+            t_out    += dt_output
+        end
 
         for c in canali
-            a = c.a; out = c.out
-            if IC == 1
-                save_Q!(out.IC_Q, a.q)
-                save_time!(out.IC_time, time)
-                save_eta!(out.IC_eta, a.eta)
-                save_h!(out.IC_h, a.eta .- c.b_min)
-                save_Q!(out.IC_Q_lat, c.Q_lat)
-            else
-                save_Q!(out.Q, a.q)
-                save_time!(out.time, time)
-                save_eta!(out.eta, a.eta)
-                save_h!(out.h, a.eta .- c.b_min)
-                save_Q!(out.Q_lat, c.Q_lat)
-            end
-
+            a = c.a
             # --- Aggiornamento geometrie finali ---
             @inbounds for i in 1:c.imax
                 sec = READ_VALUES(data_depth, ys, first_row, last_row, c.sez[i], a.eta[i])
@@ -557,12 +563,21 @@ end
             if time >= T_assestamento && fermo && abs(Q_in_tot - P.a.q[P.imax+1]) < 1e-3*Q_in_tot
                 println("Condizioni iniziali raggiunte al tempo: ", nCS, ", time = ", time)
                 B_iniziale   = sum(sum(c.a.A_b .* c.a.dx_int) for c in canali)  # volume in alveo all'inizio della simulazione
+                # Ultimo stato del riempimento nei file IC_* (se non appena salvato) e stato iniziale della simulazione
+                if t_scritto < time; for c in canali; WRITE_OUTPUT!(c, time, IC); end; end
                 IC           = 0 # Disattiva condizioni iniziali
                 nCS          = 1
                 time         = 0.0
+                for c in canali; WRITE_OUTPUT!(c, time, IC); end
+                t_scritto    = time
+                t_out        = time + dt_output
             end
         end
     end
+
+    # Ultimo stato (fine degli idrogrammi o numero massimo di passi), se non appena salvato, e chiusura dei file
+    if t_scritto < time; for c in canali; WRITE_OUTPUT!(c, time, IC); end; end
+    for c in canali; CLOSE_OUTPUT!(c); end
 
     # --- CONTROLLO DEL BILANCIO DI MASSA ---
     if IC == 1
@@ -571,4 +586,5 @@ end
         BILANCIO_DI_MASSA(joinpath(output_dir, "bilancio.txt"), scambio, B_iniziale, sum(sum(c.a.A_b .* c.a.dx_int) for c in canali),
                           B_monte, B_valle, B_aff, B_lat, V_piana, B_lat_tutto)
     end
+    return Cint(0)   # codice di uscita dell'app: 0 = simulazione conclusa
 end

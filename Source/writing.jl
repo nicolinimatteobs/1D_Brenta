@@ -1,14 +1,37 @@
-# Crea la cartella degli output e svuota i file di una simulazione precedente.
-# Restituisce i percorsi dei file: IC_* per le condizioni iniziali, gli altri per la simulazione
+# Crea la cartella degli output e apre i file, svuotando quelli di una simulazione precedente.
+# Restituisce i file aperti (restano aperti per tutta la simulazione: aprirli e chiuderli a ogni scrittura
+# costava più del calcolo): IC_* per le condizioni iniziali, gli altri per la simulazione
 function INIT_OUTPUT(out_dir)
     mkpath(out_dir)
-    nomi  = (:IC_Q, :IC_eta, :IC_h, :IC_time, :IC_Q_lat, :Q, :eta, :h, :time, :Q_lat)
-    files = NamedTuple{nomi}(Tuple(joinpath(out_dir, string(n, ".csv")) for n in nomi))
-    for f in files
-        write(f, "")
-    end
-    return files
+    nomi = (:IC_Q, :IC_eta, :IC_h, :IC_time, :IC_Q_lat, :Q, :eta, :h, :time, :Q_lat)
+    return NamedTuple{nomi}(Tuple(open(joinpath(out_dir, string(n, ".csv")), "w") for n in nomi))
 end
+
+# Scrive un vettore come una riga di valori separati da spazi (12 caratteri, 6 decimali, uno spazio anche in fondo)
+function WRITE_ROW!(io::IO, v)
+    for val in v
+        @printf(io, "%12.6f ", val)
+    end
+    write(io, "\n")
+end
+
+# Scrive lo stato del canale c al tempo time: nei file IC_* durante il riempimento (IC == 1), negli altri dopo.
+# Una riga per file: portate alle interfacce, tempo, quote, tiranti e scambio laterale. Flush a ogni scrittura,
+# così i file su disco sono completi anche se la simulazione si interrompe (le scritture sono poche, ogni dt_output)
+function WRITE_OUTPUT!(c, time, IC)
+    a = c.a; out = c.out
+    fQ, ft, fe, fh, fl = IC == 1 ? (out.IC_Q, out.IC_time, out.IC_eta, out.IC_h, out.IC_Q_lat) :
+                                   (out.Q, out.time, out.eta, out.h, out.Q_lat)
+    WRITE_ROW!(fQ, a.q)
+    @printf(ft, "%12.6f\n", time)
+    WRITE_ROW!(fe, a.eta)
+    WRITE_ROW!(fh, a.eta .- c.b_min)
+    WRITE_ROW!(fl, c.Q_lat)
+    foreach(flush, (fQ, ft, fe, fh, fl))
+end
+
+# Chiude i file di output del canale c
+CLOSE_OUTPUT!(c) = foreach(close, c.out)
 
 function WRITE_INITIAL_CONDITIONS!(ICdischarge, imax, x_b, eta,b_min, x_int, q)
     # Scrive le condizioni iniziali in un file

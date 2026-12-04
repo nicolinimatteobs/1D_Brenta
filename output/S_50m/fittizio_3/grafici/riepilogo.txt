@@ -1,5 +1,0 @@
-picco ingresso 83.37 m3/s a 7.12 h
-picco metà     67.28 m3/s a 7.31 h
-picco uscita   59.82 m3/s a 7.77 h
-sezione 42 (x = 2.10 km): livello massimo 0.03 m sopra l'ultima quota della tabella
-sezione 43 (x = 2.15 km): livello massimo 0.02 m sopra l'ultima quota della tabella

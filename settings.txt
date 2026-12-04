@@ -1,8 +1,8 @@
-input/geometria/Brenta/Brenta_completo_40_EN/tabella_sezioni.csv
-input/geometria/Brenta/Brenta_completo_40_EN/localslope_xcoord.csv
+input/geometria/Brenta_completo_40_20h_EN/tabella_sezioni.csv
+input/geometria/Brenta_completo_40_20h_EN/localslope_xcoord.csv
 input/idrogrammi/vaia/Caldonazzo.csv
 input/idrogrammi/vaia/affluenti_completo.csv
-output/Brenta_completo_40_EN/vaia
+output/vaia
 0
 60
 1e9
@@ -14,6 +14,7 @@ nessuno
 24
 si
 input/rami/brenta_vecchio.csv
+900
 
 CONTENUTO DELLE RIGHE (lette per posizione: non spostarle)
 1      - Tabelle delle sezioni, con la quota del pelo libero in colonna 2, in input/geometria/<caso>/
@@ -44,6 +45,9 @@ CONTENUTO DELLE RIGHE (lette per posizione: non spostarle)
          quell'asta in topologia_sezioni.csv (accanto alla geometria) e devono essere le ultime; diversione e rientro
          sono nomi di sezioni del principale (es. input/rami/brenta_vecchio.csv, con le geometrie Brenta/Brenta_completo_*
          e Brenta/Brenta_caldonazzo_borgo). Gli output del ramo vanno in <cartella della riga 5>/ramo
+17     - Intervallo di salvataggio degli output [s] (vuota = 900, cioè 15 minuti): gli output (IC_*.csv e *.csv) hanno una riga ogni
+         intervallo di tempo simulato, più lo stato iniziale e l'ultimo; il passo temporale viene accorciato per
+         arrivare esattamente agli istanti di salvataggio
 Fino al formato con il file degli affluenti (righe 3-21 idrogrammi, 22 output, 23 Ks) le righe erano 33: le vecchie
 configurazioni qui sotto usano formati ancora precedenti.
 
