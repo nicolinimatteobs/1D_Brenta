@@ -15,6 +15,7 @@ nessuno
 si
 input/rami/brenta_vecchio.csv
 900
+input/ponti/ponti_brenta_completo.csv
 
 CONTENUTO DELLE RIGHE (lette per posizione: non spostarle)
 1      - Tabelle delle sezioni, con la quota del pelo libero in colonna 2, in input/geometria/<caso>/
@@ -48,6 +49,12 @@ CONTENUTO DELLE RIGHE (lette per posizione: non spostarle)
 17     - Intervallo di salvataggio degli output [s] (vuota = 900, cioè 15 minuti): gli output (IC_*.csv e *.csv) hanno una riga ogni
          intervallo di tempo simulato, più lo stato iniziale e l'ultimo; il passo temporale viene accorciato per
          arrivare esattamente agli istanti di salvataggio
+18     - Ponti: file dei ponti o "nessuno" (vuota = nessuno). CSV con l'intestazione nome,sezione_monte,scala_di_deflusso
+         e una riga per ponte; sezione_monte è il nome (topologia_sezioni.csv) della sezione del principale subito a monte
+         del ponte, che sta sull'interfaccia tra questa sezione e la successiva; scala_di_deflusso è il file quota [m s.l.m.],
+         portata [m3/s] senza intestazione (es. input/hq_relations/hq_P17_dtm.csv). Sull'interfaccia la portata è quella
+         della scala al livello della sezione di monte (es. input/ponti/ponti_brenta_completo.csv, con le geometrie
+         Brenta/Brenta_completo_*)
 Fino al formato con il file degli affluenti (righe 3-21 idrogrammi, 22 output, 23 Ks) le righe erano 33: le vecchie
 configurazioni qui sotto usano formati ancora precedenti.
 

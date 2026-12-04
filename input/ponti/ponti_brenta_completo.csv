@@ -1,0 +1,7 @@
+nome,sezione_monte,scala_di_deflusso
+P13,B03850,input/hq_relations/hq_P13_cervia_dtm.csv
+P17,B07050,input/hq_relations/hq_P17_dtm.csv
+P20,B09800,input/hq_relations/hq_P20_dtm.csv
+P27,B11450,input/hq_relations/hq_P27_dtm.csv
+Bordignon,B16200,input/hq_relations/hq_P_bordignon_Press.csv
+Filippini,B33100,input/hq_relations/hq_Pfilippini.csv

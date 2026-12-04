@@ -26,4 +26,5 @@ struct Parametri
     imax               ::Int
     n_col              ::Int
     dt_output          ::Float64  # intervallo di salvataggio degli output [s] (riga 17 di settings.txt, vuota = 900)
+    file_ponti         ::String   # file dei ponti (riga 18 di settings.txt; "" o "nessuno" = nessun ponte, vedi ponti.jl)
 end

@@ -7,12 +7,12 @@
 # di rilascio lento della parte sotto la soglia [h], riga 15 serbatoio attivo (si/no: la parte oltre la
 # soglia rientra anche quando la tabella non chiede rientri), riga 16 file del ramo secondario o "nessuno"
 # (vuota = nessuno, così i settings.txt a 15 righe restano validi), riga 17 intervallo di salvataggio degli output [s]
-# (vuota = 900, 15 minuti). Numero di righe e di colonne delle tabelle,
+# (vuota = 900, 15 minuti), riga 18 file dei ponti o "nessuno" (vuota = nessuno). Numero di righe e di colonne delle tabelle,
 # numero di sezioni e numero di affluenti sono ricavati direttamente dai file di input
 function INITIAL_SETTINGS!()
-    # Legge le prime 17 righe e rimuove spazi (readline restituisce "" a fine file)
+    # Legge le prime 18 righe e rimuove spazi (readline restituisce "" a fine file)
     righe = open("settings.txt", "r") do f
-        [strip(readline(f)) for _ in 1:17]
+        [strip(readline(f)) for _ in 1:18]
     end
     # Parsing dei dati
     parametri_sezioni = righe[1]
@@ -50,7 +50,7 @@ function INITIAL_SETTINGS!()
 
     return Parametri(parametri_sezioni, local_slope, file_monte, aff_nomi, aff_file, aff_sez, aff_rit, ramo, output_dir,
                      time, dtmax, Nmax, con_affluenti, scambio, V_soglia, T_piana, tau_piana, T_lento,
-                     piana_attiva, n_row, imax, n_col, dt_output)
+                     piana_attiva, n_row, imax, n_col, dt_output, String(righe[18]))
 end
 
 # Legge il file degli affluenti (riga 4 di settings.txt): CSV con l'intestazione nome,idrogramma,sezione[,ritardo_[min]]

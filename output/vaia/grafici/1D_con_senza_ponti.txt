@@ -1,17 +1,17 @@
 Vaia, canale principale: 1D con le scale dei ponti meno 1D senza ponti
 
-P13        monte B03900: livello massimo +0.231 m (433.83 → 434.06), colmo +0.00 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.305 m
-P13        valle B03950: livello massimo +0.012 m (433.75 → 433.76), colmo +0.00 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.022 m
-P17        monte B07100: livello massimo -0.095 m (426.73 → 426.63), colmo +0.03 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.254 m
-P17        valle B07150: livello massimo -0.004 m (426.61 → 426.61), colmo +0.03 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.028 m
-P20        monte B09850: livello massimo +0.990 m (421.07 → 422.06), colmo +0.06 m³/s, istante del colmo -15 min, |Δlivello| massimo nel tempo 1.450 m
-P20        valle B09900: livello massimo +0.049 m (420.95 → 421.00), colmo +0.06 m³/s, istante del colmo -15 min, |Δlivello| massimo nel tempo 0.104 m
-P27        monte B11500: livello massimo -0.587 m (413.40 → 412.81), colmo +0.12 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.766 m
-P27        valle B11550: livello massimo -0.034 m (413.31 → 413.27), colmo +0.13 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.167 m
-Bordignon  monte B16200: livello massimo -0.724 m (383.15 → 382.42), colmo -0.11 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.774 m
-Bordignon  valle B16250: livello massimo -0.058 m (382.96 → 382.90), colmo -0.11 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.129 m
-Filippini  monte B33150: livello massimo +0.267 m (240.42 → 240.69), colmo -0.02 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.267 m
-Filippini  valle B33200: livello massimo +0.028 m (240.18 → 240.21), colmo -0.02 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.028 m
+P13        monte B03850: livello massimo +0.073 m (433.99 → 434.06), colmo +0.00 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.461 m
+P13        valle B03900: livello massimo +0.005 m (433.83 → 433.84), colmo +0.00 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.032 m
+P17        monte B07050: livello massimo -0.198 m (426.83 → 426.63), colmo +0.03 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.357 m
+P17        valle B07100: livello massimo -0.010 m (426.73 → 426.72), colmo +0.03 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.029 m
+P20        monte B09800: livello massimo +0.863 m (421.20 → 422.06), colmo +0.06 m³/s, istante del colmo -15 min, |Δlivello| massimo nel tempo 1.324 m
+P20        valle B09850: livello massimo +0.042 m (421.07 → 421.12), colmo +0.06 m³/s, istante del colmo -15 min, |Δlivello| massimo nel tempo 0.092 m
+P27        monte B11450: livello massimo -0.662 m (413.47 → 412.81), colmo +0.12 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.841 m
+P27        valle B11500: livello massimo -0.032 m (413.40 → 413.37), colmo +0.12 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.155 m
+Bordignon  monte B16200: livello massimo -0.724 m (383.15 → 382.42), colmo -0.13 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.775 m
+Bordignon  valle B16250: livello massimo -0.059 m (382.96 → 382.90), colmo -0.13 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.124 m
+Filippini  monte B33100: livello massimo -0.075 m (240.76 → 240.69), colmo -0.02 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.220 m
+Filippini  valle B33150: livello massimo -0.010 m (240.42 → 240.41), colmo -0.02 m³/s, istante del colmo +0 min, |Δlivello| massimo nel tempo 0.027 m
 
-Sezioni con livello massimo cambiato di più di 5 cm: 59 su 677
+Sezioni con livello massimo cambiato di più di 5 cm: 54 su 677
 Uscita (B33800): colmo 196.49 → 196.49 m³/s, istante 47.25 → 47.25 h

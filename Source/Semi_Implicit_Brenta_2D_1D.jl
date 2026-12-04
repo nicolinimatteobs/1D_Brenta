@@ -107,9 +107,11 @@ end
 end
 
 # Seconda parte del passo per il canale c: convezione (qstar), termine noto con le sorgenti (affluenti, scambio con la
-# piana, scambi con l'altro canale), Newton sui livelli con Thomas, portate finali. Q_monte è la portata in ingresso
+# piana, scambi con l'altro canale), Newton sui livelli con Thomas, portate finali. Q_monte è la portata in ingresso.
+# ponti: condizioni al contorno interne del canale (READ_BRIDGES); jaa: vettore di appoggio per la diagonale inferiore
+# dello jacobiano, che con i ponti è diversa da quella lineare aa
 @views function SOLVE_CHANNEL!(c, Q_monte, dt, tol, g, data_depth, ys, first_row, last_row,
-                               con_affluenti, scambio, con_ramo, nCS, time, IC)
+                               con_affluenti, scambio, con_ramo, nCS, time, IC; ponti = (), jaa = c.a.aa)
     a = c.a; n = c.imax
     @inbounds @simd for i in 1:n+1
         if i == 1
@@ -169,6 +171,17 @@ end
     end
     CHECK_NAN("termine noto e sorgenti ($(c.nome))", nCS, time, IC; rhs = a.rhs, aa = a.aa, cc = a.cc)
 
+    # Ponti: sull'interfaccia k = m+1 tra la cella di monte m e la cella m+1 si toglie la portata della
+    # quantità di moto (termine con qstar nel termine noto e accoppiamento lineare tra η_m e η_{m+1}); la portata
+    # Q_hq(η_m) della scala entra nel Newton, nelle continuità delle due celle
+    for p in ponti
+        m = p.m; k = m + 1
+        a.rhs[m]   += dt/a.dx_int[m]  *a.qstar[k]/(1 + dt*a.γ[k])
+        a.rhs[m+1] -= dt/a.dx_int[m+1]*a.qstar[k]/(1 + dt*a.γ[k])
+        a.bb[m]   += a.cc[m];   a.cc[m]   = 0.0
+        a.bb[m+1] += a.aa[m+1]; a.aa[m+1] = 0.0
+    end
+
     # --- Ciclo Newton ---
     res_prec = Inf
     @inbounds for iNewton in 1:100
@@ -192,13 +205,21 @@ end
                 a.ff[i] = 0.0
             end
         end
+        isempty(ponti) || (jaa .= a.aa)
+        for p in ponti
+            m = p.m
+            a.rh_int[m] + a.rh_int[m+1] < 1e-3 && continue
+            Qb, dQb = Q_HQ(p.hq, a.eta[m])
+            a.ff[m]   += dt/a.dx_int[m]*Qb;   a.di[m] += dt/a.dx_int[m]*dQb
+            a.ff[m+1] -= dt/a.dx_int[m+1]*Qb; jaa[m+1] = -dt/a.dx_int[m+1]*dQb
+        end
         res = sqrt(sum(abs2, a.ff))
         # Convergenza: residuo [m2] sotto TOL_NEWTON, oppure già piccolo e non più in diminuzione (limite
         # dell'arrotondamento, ~1e-12–1e-11). Prima la soglia era tol = 1e-14, mai raggiunta: ogni passo faceva
         # sempre 100 iterazioni, di cui 97 inutili (Newton converge in 2-3)
         (res < TOL_NEWTON || (res >= res_prec && res < 1e-6)) && break
         res_prec = res
-        THOMAS_ALGORITHM!(n, a.aa, a.cc, a.di, a.ff, a.deta)
+        THOMAS_ALGORITHM!(n, isempty(ponti) ? a.aa : jaa, a.cc, a.di, a.ff, a.deta)
         CHECK_NAN("Thomas ($(c.nome)), iterazione di Newton $iNewton", nCS, time, IC; ff = a.ff, di = a.di, deta = a.deta)
         a.eta .= a.eta .- a.deta
     end
@@ -209,6 +230,9 @@ end
 
         a.q[i] = (a.qstar[i] - g*a.A_int[i]*dt/a.dx_b[i-1]*(a.eta[i]-a.eta[i-1]))/(1.0 + dt*a.γ[i])
 
+    end
+    for p in ponti
+        a.q[p.m+1] = Q_HQ(p.hq, a.eta[p.m])[1]
     end
 
     CHECK_NAN("aggiornamento delle portate ($(c.nome))", nCS, time, IC; q = a.q)
@@ -246,6 +270,10 @@ end
     else
         V = P; qq = (Qm = [0.0, 1.0], Qv = [0.0, 0.0]); sez_div = 0; sez_rientro = 0   # non usati
     end
+
+    # --- PONTI: condizioni al contorno interne con la scala di deflusso (riga 18 di settings.txt, ponti.jl) ---
+    ponti = READ_BRIDGES(params.file_ponti, local_slope, geo.b_min, P.imax)
+    jaa   = zeros(P.imax)
 
     # --- CARICAMENTO IDROGRAMMI ---
     hydro = LOAD_ALL_HYDROGRAPHS!(params)
@@ -501,7 +529,7 @@ end
             P.Q_ext[sez_rientro] = V.a.q[V.imax+1]
         end
         SOLVE_CHANNEL!(P, Qin, dt, tol, g, data_depth, ys, first_row, last_row,
-                       con_affluenti, scambio, con_ramo, nCS, time, IC)
+                       con_affluenti, scambio, con_ramo, nCS, time, IC; ponti = ponti, jaa = jaa)
 
         # --- Aggiornamento tempo e counter ---
         time += dt
