@@ -53,6 +53,18 @@ julia --project=. strumenti/errore_tirante_sezioni.jl output/S_50m 0.01   # tutt
 julia --project=. strumenti/estrai_wse_2D.jl ../Test_Brenta/results/inputs/ns_50_fittizio_1_results.h5 reference/ns_50_fittizio_1_wse.csv
 ```
 
+**Attenzione:** gli esempi qui sopra e la numerazione dei grafici qui sotto si riferiscono al Test_Brenta (6 km): le
+cartelle `output/S_50m/` … e le geometrie `Test_Brenta/` sono state tolte dal repository in `fc728e7` (restano nella storia
+di git), e i riferimenti 2D dei fittizi sono ora in `reference/fittizi_ns_50/`. Gli strumenti di `strumenti/` leggono
+solo il canale principale e non sono ancora adattati al Brenta completo (ramo, riferimenti `reference/Brenta_completo/`).
+
+**Grafici del Brenta completo** (`output/vaia/grafici/`, Vaia, canale principale): `piena_1D_2D.gif` (1D senza ponti e
+2D), `piena_con_ponti_1D_2D.gif` (1D con i ponti e 2D), `piena_ponti_1D_2D.gif` (le due prove 1D e il 2D),
+`piena_1D_con_senza_ponti.gif` e `1D_con_senza_ponti.png`/`.txt` (solo 1D, con − senza ponti). Ogni GIF ha un
+fotogramma ogni 15 min con tirante, portata e differenza di livello lungo il Brenta, con i ponti segnati; il 2D (un'uscita
+ogni ora) è interpolato negli istanti del 1D. Gli script che li fanno (`gif_vaia.jl`, `gif_1D_ponti.jl`,
+`confronto_ponti.jl`) **non sono nel repository**: sono in `C:\Users\nicol\Desktop\prove_1D_Brenta_completo\ponti\`.
+
 `estrai_wse_2D.jl` (due argomenti obbligatori) scrive i livelli 2D di riferimento dai risultati BASEMENT:
 gruppo `RESULTS/NodeStrg/StateVar`, variabile 1 (la 2 è la portata), tempo dall'attributo `t` di ogni
 uscita, colonne `WSE_S0050 [m]` … `WSE_S6000 [m]` associate per nome tramite `NodeStrg/StrNames` (le
@@ -153,14 +165,17 @@ compilazione; con 120 sezioni (50 m) 2-3 s di calcolo per 24-39 h simulate.
 | `Source/subroutines.jl` | Lettura tabelle e geometria, `READ_VALUES`, `UNIFORM_LEVEL`, idrogrammi, Thomas, `CHECK_NAN` |
 | `Source/module.jl` | `INITIAL_SETTINGS!` (lettura di `settings.txt`), `FILE_SIZE`, `ALLOCATE_ARRAYS!`, `LOAD_DATA!` |
 | `Source/struct.jl` | `struct Parametri` |
-| `Source/writing.jl` | `INIT_OUTPUT` e funzioni di salvataggio |
+| `Source/writing.jl` | `INIT_OUTPUT` (file aperti per tutta la simulazione), `WRITE_OUTPUT!`, `CLOSE_OUTPUT!`, `BILANCIO_DI_MASSA` |
+| `Source/ponti.jl` | Ponti come condizioni al contorno interne: `READ_BRIDGES`, `READ_HQ`, `Q_HQ` (vedi "Ponti") |
 | `settings.txt` | Configurazione della simulazione (vedi sotto) |
-| `input/geometria/<caso>/` | Tabelle delle sezioni e geometria; per il Test_Brenta `Test_Brenta/S_200m/`, `Test_Brenta/S_50m/` (scalini a circa 5 m³/s, quella dei risultati salvati in `output/S_50m`), `Test_Brenta/S_50m_q2/` (scalini a 2 m³/s, con le colonne ΔQ: serve per lo scambio `tabella`) e `Test_Brenta/S_50m_beta/` (β dal 2D, tenuta da parte). Quelle a 50 m le scrive direttamente `calcolo_tabelle_daBM` |
+| `input/geometria/Brenta/<caso>/` | Tabelle delle sezioni, geometria e `topologia_sezioni.csv` del Brenta completo (738 sezioni: 677 del Brenta e 61 del Brenta Vecchio): `Brenta_completo_40_20h_EN/` (quella in uso, Ks = 30 costante), `Brenta_completo_40/` (40 scalini, Ks equivalente dal 2D) e `Brenta_completo_40_20h_EN_Fr/` (tabelle `lenta` e `veloce` a 16 colonne, con Fr: il codice non le legge). Vedi "Brenta completo". Le geometrie del Test_Brenta (`Test_Brenta/S_50m` ecc.) e le altre del Brenta (`_20`, `_40_EN`, `Brenta_caldonazzo_borgo`) sono state tolte in `fc728e7` |
 | `input/idrogrammi/<evento>/` | Tutti gli idrogrammi di un evento (`t [s], Q [m3/s]`): monte, affluenti e il loro elenco `affluenti.csv` (vedi "Idrogrammi di un evento" in "Formato degli input") |
+| `input/ponti/` | File dei ponti (riga 18 di `settings.txt`): `ponti_brenta_completo.csv` (vedi "Ponti") |
 | `input/rami/` | File del ramo secondario (riga 16 di `settings.txt`): `brenta_vecchio.csv` (vedi "Ramo secondario") |
-| `input/hq_relations/` | Scale di deflusso dei manufatti, `quota [m s.l.m.], portata [m³/s]` senza intestazione (vedi "Scale di deflusso dei manufatti"). Nessuna è usata dal modello; `hq_P17_dtm.csv` la usava il prototipo del ponte (vedi "Ponte P17"). C'è anche `qq_diversione.csv`, la curva portata-portata della diversione del Brenta Vecchio (colonna 2 portata del Brenta a monte, colonna 3 portata del ramo), usata dal ramo secondario |
-| `output/<caso>/` | Risultati (`IC_*.csv`, `*.csv`) e grafici; i fittizi sono raggruppati per geometria in `output/S_200m/`, `output/S_50m/` e `output/S_50m_beta/` (prova con β dal 2D); `output/S_50m_hq/` contiene le prove del ponte P17 con il prototipo (descritte in `leggimi.txt`) |
-| `reference/` | Risultati del modello 2D usati come riferimento: portate (`ns_channel_piena_discharge.csv`, `ns_50_fittizio_N_discharge.csv`) e, per i fittizi, livelli (`ns_50_fittizio_N_wse.csv`, colonne `WSE_S0050 [m]` … `WSE_S6000 [m]`). Quelli dei fittizi vengono da `../Test_Brenta/results/inputs/ns_50_fittizio_N_results.h5` (mesh nuova, vedi "Scenari fittizi"); i livelli sono estratti con `strumenti/estrai_wse_2D.jl`. `ns_50_scalini_discharge.csv` e `ns_50_scalini_wse.csv` sono le portate e i livelli degli scalini a 2 m³/s (52 righe, ogni 10 h) |
+| `input/hq_relations/` | Scale di deflusso dei manufatti, `quota [m s.l.m.], portata [m³/s]` senza intestazione (vedi "Scale di deflusso dei manufatti"). Le sei `hq_*` sono usate dai ponti (vedi "Ponti"); `IN_PT_BORD.txt` e `SIFONE.txt` no. C'è anche `qq_diversione.csv`, la curva portata-portata della diversione del Brenta Vecchio (colonna 2 portata del Brenta a monte, colonna 3 portata del ramo), usata dal ramo secondario |
+| `output/vaia/` | Unico risultato nel repository: Vaia sul Brenta completo, senza ponti (principale e `ramo/`), con i grafici in `grafici/` (vedi "Brenta completo"). Le cartelle del Test_Brenta (`output/S_50m/`, `Volume_in_out/` …) sono state tolte in `fc728e7` |
+| `reference/` | Risultati del modello 2D usati come riferimento. `Brenta_completo/`: portate e livelli (`<evento>_discharge.csv`, `<evento>_wse.csv`, colonne `Q_B00000 [m3/s]` … e `WSE_B00000 [m]` …, più le nodestring dei ponti e dei controlli, un'uscita ogni ora) per `Vaia`, `Vaia_IC`, `novembre_sim`, `aprile_sim`, `gennaio_sim` e `scalini`. `fittizi_ns_50/`: i riferimenti dei fittizi del Test_Brenta (`ns_50_fittizio_N_*`, `ns_50_scalini_*`). `Brenta_caldonazzo_borgo_*.csv`: riferimenti della geometria fino a Borgo (tolta) |
+| `analisi_livello_Borgo.pdf` | Analisi del livello a Borgo (aggiunta in `79a1e89`) |
 | ~~`calcolo_tabelle_daBM/`~~ | **Non è più nel repository** (da `9a39823`): la costruzione delle tabelle 1D dai risultati 2D è diventata un processo indipendente, fuori da questa cartella. Le tabelle già costruite restano in `input/geometria/` (vedi "Costruzione delle tabelle") |
 | `calibrazione_scambio/` | Taratura del serbatoio della piana per lo scambio `tabella`: script, `risultati/taratura.csv`, riepiloghi e grafici, `leggimi.md`; le uscite delle simulazioni (`out/`) non sono nel repository |
 | `strumenti/` | Script di controllo, grafici e confronto |
@@ -168,13 +183,13 @@ compilazione; con 120 sezioni (50 m) 2-3 s di calcolo per 24-39 h simulate.
 
 ## settings.txt
 
-Letto **per posizione** (16 righe, non spostarle; dopo ci sono la legenda e vecchie configurazioni; la riga 16 vuota
-vale `nessuno`, quindi i file a 15 righe restano validi):
+Letto **per posizione** (18 righe, non spostarle; dopo ci sono la legenda e vecchie configurazioni; le righe 16 e 18
+vuote valgono `nessuno` e la 17 vuota 900, quindi i file a 15-17 righe restano validi):
 
 | Riga | Contenuto |
 |---|---|
-| 1 | Tabelle delle sezioni (es. `input/geometria/Test_Brenta/S_50m/tabella_sezioni.csv`) |
-| 2 | Geometria (es. `input/geometria/Test_Brenta/S_50m/localslope_xcoord.csv`) |
+| 1 | Tabelle delle sezioni (es. `input/geometria/Brenta/Brenta_completo_40_20h_EN/tabella_sezioni.csv`) |
+| 2 | Geometria (es. `input/geometria/Brenta/Brenta_completo_40_20h_EN/localslope_xcoord.csv`; accanto deve esserci `topologia_sezioni.csv` se si usano ramo o ponti) |
 | 3 | Idrogramma in ingresso da monte |
 | 4 | File degli affluenti (es. `input/idrogrammi/vaia/affluenti.csv`) o `nessuno`; letto solo se la riga 9 è `si` (vedi "Affluenti") |
 | 5 | Cartella degli output (creata se non esiste) |
@@ -189,6 +204,8 @@ vale `nessuno`, quindi i file a 15 righe restano validi):
 | 14 | Serbatoio della piana: rilascio lento della parte sotto la soglia [h] (0 = resta nella piana) |
 | 15 | Serbatoio attivo: `si` o `no` (la parte oltre la soglia rientra anche quando la tabella non chiede rientri) |
 | 16 | File del ramo secondario (es. `input/rami/brenta_vecchio.csv`) o `nessuno` (vedi "Ramo secondario") |
+| 17 | Intervallo di salvataggio degli output [s] (vuota = 900): una riga ogni intervallo, più lo stato iniziale e l'ultimo; il passo viene accorciato per arrivare esattamente agli istanti di salvataggio |
+| 18 | File dei ponti (es. `input/ponti/ponti_brenta_completo.csv`) o `nessuno` (vedi "Ponti") |
 
 - Fino a `d8966ad` le righe erano 33: 3-13 e 15-21 gli idrogrammi dei 18 affluenti con nomi fissi nel codice, 14 il
   monte, 22 l'output, 23 il Ks (non più usato, tolto), 24-33 come le attuali 6-15. Le simulazioni e le descrizioni più
@@ -197,12 +214,14 @@ vale `nessuno`, quindi i file a 15 righe restano validi):
   (`FILE_SIZE`, `READ_TRIBUTARIES`): non serve più il vecchio `struttura_output.txt`.
 - L'idrogramma di monte deve esistere; quelli degli affluenti solo se gli affluenti sono attivi.
 - La durata simulata è il tempo finale **più breve** tra gli idrogrammi letti.
-- Il `settings.txt` committato è la configurazione di lavoro sul **Brenta completo**: tabelle Engelund
-  `input/geometria/Brenta/Brenta_completo_40_EN/`, piena di Vaia (`input/idrogrammi/vaia/Caldonazzo.csv`) con i 18
-  affluenti di `vaia/affluenti_completo.csv` accesi, output in `output/Brenta_completo_40_EN/vaia`, dt massimo 60 s,
-  scambio `nessuno` (righe 11-15 lasciate a 150000, 0.5, 1, 24, `si`), ramo secondario attivo
-  (`input/rami/brenta_vecchio.csv`).
-- La configurazione precedente, sul Test_Brenta, era: geometria `Test_Brenta/S_50m_q2/`, affluenti spenti, scambio
+- Il `settings.txt` committato è la configurazione di lavoro sul **Brenta completo**: tabelle
+  `input/geometria/Brenta/Brenta_completo_40_20h_EN/` (Ks = 30), piena di Vaia (`input/idrogrammi/vaia/Caldonazzo.csv`)
+  con i 18 affluenti di `vaia/affluenti_completo.csv` accesi, output in `output/vaia`, dt massimo 60 s, scambio
+  `nessuno` (righe 11-15 lasciate a 150000, 0.5, 1, 24, `si`), ramo secondario attivo (`input/rami/brenta_vecchio.csv`),
+  output ogni 900 s, **ponti attivi** (`input/ponti/ponti_brenta_completo.csv`). I risultati in `output/vaia` sono stati
+  fatti prima dei ponti (riga 18 assente, cioè `nessuno`): con questo `settings.txt` un nuovo run li sovrascriverebbe
+  con quelli con i ponti.
+- La configurazione sul Test_Brenta (file tolti in `fc728e7`) era: geometria `Test_Brenta/S_50m_q2/`, affluenti spenti, scambio
   `tabella` (150000, 0.5, 1, 24, `si`), idrogramma `fittizio_4`, output `output/Volume_in_out/svuotamento_24h/fittizio_4`
   (righe 1-5 e 9-10 da rimettere, riga 16 `nessuno`). Il valore tarato del rilascio lento resta 32 h
   (`svuotamento_32h`, di poco migliore: vedi "Scambio laterale con la piana"). I risultati in
@@ -342,14 +361,26 @@ Le cartelle di oggi seguono la regola solo in parte:
   usa la ricerca binaria. Interpolazione lineare con le colonne `_s`. Sotto la prima quota si usa la
   prima riga; **oltre l'ultima quota si estrapola con la pendenza dell'ultimo tratto** (calcolata
   dai valori delle ultime due righe).
-- **Grandezze alle interfacce**: attualmente **upwind** per area e attrito (`A_int`, `den_γ_int`
-  presi dalla cella a monte), media per β e Rh. La versione con la media è nel codice, commentata.
-  - Con la media e celle lunghe rispetto a y/S (circa dx > 0,6·y/S) compare un **dente di sega** nei
-    tratti poco profondi: è la soluzione stazionaria dello schema centrato, non un errore di input.
-  - L'upwind lo elimina ma è meno accurato nei tratti profondi.
-  - **Attenzione:** sul canale rettangolare di prova senza affluenti (velo di circa 10 cm su 30 km) l'upwind
-    su area e attrito **insieme** è instabile e va in NaN. Upwind solo sull'area, solo sull'attrito
-    o con la media è stabile. Sul Test_Brenta (tiranti di 0,4-3 m) funziona.
+- **Grandezze alle interfacce** (`INTERFACES!`, da `fc728e7`): **area** upwind (dalla cella a monte) solo nel
+  riempimento, così una cella non cede più acqua di quanta ne ha, e **media delle due celle in simulazione**; **attrito
+  upwind** in entrambe le fasi; media per β e Rh.
+  - Con l'area upwind anche in simulazione, sul Brenta completo nel tratto ripido a gradini (sezioni 260-320) con passi
+    oltre circa 7 s nasceva un'instabilità che svuotava le celle (tiranti negativi, portate di migliaia di m³/s); con la
+    media è stabile anche con dt massimo 60 s.
+  - L'attrito con la media fa svuotare la prima cella del ramo (ingresso della diversione, poco profonda e ripida), che
+    riceve l'attrito basso della cella a valle: per questo resta upwind.
+  - Con la media su attrito e area e celle lunghe rispetto a y/S (circa dx > 0,6·y/S) compariva un **dente di sega** nei
+    tratti poco profondi del Test_Brenta; sul canale rettangolare di prova (velo di 10 cm su 30 km) l'upwind su area e
+    attrito **insieme** andava in NaN. Le prove del Test_Brenta sono state fatte con area e attrito upwind.
+- **Passo temporale** (da `fc728e7`): `dt = CFL·dx/(2·amax)`, con CFL 0,6 nel riempimento (massimo 5 s) e 0,95 in
+  simulazione (massimo la riga 7); `amax` è la velocità d'onda massima `β·|u|` dei canali e dx la lunghezza minima tra
+  celle e distanze tra le sezioni. Prima era `CFL·dx/amax`. Il passo viene anche accorciato per arrivare agli istanti
+  di salvataggio (riga 17).
+- **Newton** (da `fc728e7`): si ferma quando la norma del residuo della continuità scende sotto `TOL_NEWTON = 1e-9` m²
+  oppure, sotto 1e-6, smette di diminuire (limite dell'arrotondamento); al massimo 100 iterazioni. Prima la soglia era
+  1e-14, mai raggiunta, e ogni passo faceva 100 iterazioni.
+- **Output** (`writing.jl`): i file restano aperti per tutta la simulazione e si scrive solo agli istanti di
+  salvataggio (riga 17), con flush; la prima riga è lo stato iniziale, l'ultima lo stato finale.
 - **β** entra nel flusso convettivo (`β·u·q`) e nella velocità d'onda di Rusanov (`β·|u|`): con β > 1
   il passo temporale si accorcia (a 50 m da circa 25 a 21-23 s).
 
@@ -363,6 +394,8 @@ Le cartelle di oggi seguono la regola solo in parte:
 - **Prima** si usava Manning con il Ks 33 di `settings.txt` (riga 23 del formato vecchio, poi tolta):
   `Q = A·Ks·√S·Rh^(2/3)` (la riga è rimasta, commentata). A 50 m dava in S6000 tiranti 10-13 cm più alti
   del 2D.
+- Nelle tabelle `Brenta_completo_40_20h_EN` anche l'ultima sezione (B33800) ha Ks = 30: l'uscita è quindi il moto
+  uniforme con Ks 30 e la pendenza locale dell'ultima sezione.
 - **Attenzione:** le tabelle delle altre geometrie (`S_200m`, rettangolare, `vaia`) hanno ancora il
   `jden` dell'ultima sezione ricavato con la pendenza del pelo libero. Con il codice attuale la loro
   uscita non è più quella dei risultati salvati (a 200 m la tabella dà un Ks di circa 18 invece di 33).
@@ -443,7 +476,7 @@ la partenza cumulata non è l'equilibrio. Per partire ancora più vicini servire
 ## Ramo secondario (Brenta Vecchio)
 
 Nella geometria completa del Brenta (`Brenta/Brenta_completo_*`, 738 sezioni) e in `Brenta/Brenta_caldonazzo_borgo`
-(414) le sezioni con asta `V` in `topologia_sezioni.csv` sono il Brenta Vecchio, che si stacca dal Brenta tra B13200 e
+(414, tolta dal repository in `fc728e7`) le sezioni con asta `V` in `topologia_sezioni.csv` sono il Brenta Vecchio, che si stacca dal Brenta tra B13200 e
 B13250 e rientra in B16100. Si attiva con la riga 16 di `settings.txt`, che punta a un file del ramo (CSV, una riga):
 
 ```
@@ -471,6 +504,63 @@ BrentaVecchio,V,B13250,B16100,input/hq_relations/qq_diversione.csv
   `strumenti/` leggono solo il principale, e con il ramo la geometria ha più sezioni delle colonne di `eta.csv`: non
   sono ancora adattati.
 - Senza ramo (riga 16 `nessuno` o vuota) c'è un solo canale con tutte le sezioni e i risultati sono quelli di prima.
+
+## Ponti (condizioni al contorno interne)
+
+Da `c105d4c`. Ogni ponte sta su un'interfaccia del canale principale, tra la sezione di monte m e la successiva m+1.
+Sull'interfaccia **non si risolve la quantità di moto**: la portata è quella della scala di deflusso del ponte al
+livello della sezione di monte, `Q = Q_hq(η_m)`, trattata in modo **implicito** nel Newton. È lo stesso schema del 2D
+(`hqrelation_linked`, che impone la scala sulla nodestring di monte del ponte).
+
+- **File dei ponti** (riga 18 di `settings.txt`, letto da `READ_BRIDGES` in `ponti.jl`): CSV con l'intestazione
+  `nome,sezione_monte,scala_di_deflusso`, una riga per ponte; `sezione_monte` è un nome di `topologia_sezioni.csv`
+  (accanto alla geometria) del canale principale, la scala un file `quota, portata` senza intestazione (separatori
+  virgola, spazi o tabulazione; il BOM UTF-8 è ignorato). File, sezione o scala mancanti fermano il programma.
+- **Scala** (`READ_HQ`): punti ordinati per portata, tolti quelli con quota non crescente (il Newton vuole Q crescente
+  con il livello; all'avvio sono stampati: un punto a 125-150 m³/s in P13, P17 e Bordignon), aggiunto il punto Q = 0
+  alla quota del talweg della sezione di monte. `Q_HQ` interpola linearmente e dà anche dQ/dη; oltre l'ultimo punto
+  estrapola con l'ultimo tratto.
+- **Nel passo** (`SOLVE_CHANNEL!`): dalle continuità delle celle m e m+1 si tolgono il termine di quella interfaccia
+  nel termine noto (`qstar/(1+dt·γ)`) e l'accoppiamento lineare tra η_m e η_m+1 (`cc[m]`, `aa[m+1]` e la loro parte in
+  `bb`). A ogni iterazione del Newton si aggiungono `+Δt/Δx_m·Q_hq(η_m)` al residuo della cella m (diagonale
+  `+Δt/Δx_m·dQ/dη`) e `−Δt/Δx_m+1·Q_hq(η_m)` a quello della cella m+1 (sottodiagonale `−Δt/Δx_m+1·dQ/dη`, nel
+  vettore `jaa`, perché la sottodiagonale dello jacobiano non è più quella lineare `aa`). Il sistema resta
+  tridiagonale (Thomas). Alla fine `q[m+1] = Q_hq(η_m)`: la stessa portata esce da m ed entra in m+1, la massa si
+  conserva. Vale anche nel riempimento.
+- **Posizioni** (`input/ponti/ponti_brenta_completo.csv`, per le geometrie `Brenta_completo_*`): dalle nodestring
+  `<ponte>_monte` e `<ponte>_valle` della mesh 2D `10_computational-mesh.2dm` (nella cartella del progetto, non
+  committata: le sue nodestring delle sezioni hanno gli stessi nomi del 1D), proiettate sull'asse delle sezioni;
+  il ponte va sull'interfaccia 1D più vicina (2-18 m):
+
+  | Ponte | Interfaccia | Scala |
+  |---|---|---|
+  | P13 (Cervia) | B03850 \| B03900 | `hq_P13_cervia_dtm.csv` |
+  | P17 | B07050 \| B07100 | `hq_P17_dtm.csv` |
+  | P20 | B09800 \| B09850 | `hq_P20_dtm.csv` |
+  | P27 | B11450 \| B11500 | `hq_P27_dtm.csv` |
+  | Bordignon | B16200 \| B16250 | `hq_P_bordignon_Press.csv` |
+  | Filippini | B33100 \| B33150 | `hq_Pfilippini.csv` |
+
+  Una prima stima dalla mesh `DA_VEDERE/mesh/10_computational-mesh.2dm` (nomi delle sezioni diversi) li metteva una
+  sezione più a valle (salvo Bordignon): lì il confronto con il 2D peggiorava, perché vicino al ponte il pelo libero 2D
+  cambia di 0,1-0,4 m in 50 m.
+- **Verifiche** (Vaia, copie temporanee): con la riga 18 `nessuno` il codice dà `output/vaia` byte per byte; con i
+  ponti nessun NaN, bilancio +0,000 m³, 15-17 s di calcolo. **Il 2D sulla nodestring di monte di ogni ponte segue la
+  scala esattamente** (scarto 0,000 m): impone davvero queste scale. Livello 1D nella sezione di monte meno 2D sulla
+  nodestring di monte, per portate 2D sotto 20 m³/s: senza ponti da +0,12 a +0,27 m, con i ponti da −0,02 a +0,00 m
+  (Filippini −0,01 m tra 20 e 40 m³/s); tra 40 e 80 m³/s da −0,01 a +0,09 m.
+- **Effetto** (`output/vaia/grafici/1D_con_senza_ponti.*`): solo locale, a monte di ogni ponte per 0,4-2 km. Livello
+  massimo a monte con − senza: P13 +0,07 m, P17 −0,20, P20 +0,86 (la scala sale di quasi 2 m tra 30 e 40 m³/s),
+  P27 −0,66, Bordignon −0,72, Filippini −0,08 m; a valle dei ponti sotto 6 cm; colmo cambiato meno di 0,4 m³/s; in
+  uscita (B33800) 196,49 m³/s alla stessa ora in tutte e due.
+- **Limite: l'imbocco.** Nei 10-20 m prima della nodestring il 2D ha una caduta del pelo libero (l'acqua accelera per
+  entrare nella luce): nella sezione 1D di monte il 2D sta 0,2-0,4 m sopra la scala a P13 e P27, 0,1-0,2 a Bordignon e
+  Filippini, 2-8 cm a P17 e P20. Il 1D dà a tutta la cella il livello del ponte, quindi lì sta più basso: scarto
+  quadratico medio del livello nella sezione di monte, senza → con ponti, P13 0,10 → 0,28 m, P17 0,17 → 0,06, P20
+  0,41 → 0,17, P27 0,16 → 0,32, Bordignon 0,25 → 0,20, Filippini 0,08 → 0,15 m. Sul tratto intero non cambia
+  (scarto quadratico medio mediano 0,112 → 0,110 m). Una correzione possibile, non fatta: applicare la scala al
+  livello della sezione più la caduta di imbocco ricavata dal 2D.
+- Solo nel canale principale (non nel ramo); le posizioni dipendono dalla geometria, come le sezioni degli affluenti.
 
 ## Scambio laterale con la piana (esondazione e rientro)
 
@@ -553,9 +643,38 @@ servono la formula dello sfioro né le quote degli argini.
     in meno del 2D; un solo serbatoio per tutto il tratto; quattro parametri
     tarati e verificati sugli stessi quattro scenari.
 
-## Stato attuale e risultati
+## Brenta completo: geometrie, riferimenti e risultati
 
-La configurazione di lavoro attuale è quella a 50 m (vedi "Scenari fittizi con la geometria a 50 m").
+Configurazione di lavoro attuale (vedi "settings.txt"): 34 km da Caldonazzo (B00000) a B33800, più il Brenta Vecchio
+(V00000-V03000), 18 affluenti con sezioni e ritardi in `affluenti_completo.csv`, ramo secondario e ponti.
+
+- **Geometrie** (`input/geometria/Brenta/`, tutte con 738 sezioni e circa 42 righe per sezione):
+  - `Brenta_completo_40_20h_EN/` (da `6173009`, quella in uso): geometria con Engelund e **Ks = 30 costante** in tutte le
+    sezioni e a tutti i livelli (`jden = 30²·RH^(4/3)/g`). Senza i salti di Ks tra righe vicine delle tabelle con il Ks
+    equivalente dal 2D, le oscillazioni da attrito esplicito (B13100, B29300) non nascono; insieme alle correzioni di
+    `fc728e7` (area media in simulazione, dt) la simulazione di Vaia è stabile con dt massimo 60 s;
+  - `Brenta_completo_40/` (40 scalini, Ks equivalente dal 2D, da 0,1 a 324 nelle righe estreme): con il codice di prima
+    oscillava in B13000-B13450 e B29150-B29500;
+  - `Brenta_completo_40_20h_EN_Fr/`: due tabelle, `tabella_sezioni_lenta.csv` e `tabella_sezioni_veloce.csv`, a 16
+    colonne (in più `Fr, Fr_s`); il codice non le usa.
+- **Riferimenti 2D** (`reference/Brenta_completo/`): un'uscita ogni ora; Vaia 0-139 h. Contengono anche le nodestring dei
+  ponti (`P13_monte_idrometro_Ponte_Cervia`, `P17_monte`, `P17_valle`, …, `Ponte_Bordignon_monte`,
+  `Ponte_Filippini_monte`), degli idrometri e della diversione.
+- **`output/vaia`** (`ce643e5`, codice di `fc728e7`, senza ponti): riempimento finito a 8 932 s, 557 righe (ogni 900 s,
+  0-139 h), bilancio +0,000 m³ (1,2·10⁻¹³ del volume da monte), circa 14 s di calcolo con la compilazione.
+  Confronto con il 2D (canale principale, dalla prima ora): livello 1D − 2D medio −0,08 m, scarto quadratico medio
+  mediano 0,11 m; colmo 1D in media 7 m³/s sopra il 2D, crescente verso valle (B33800: 196,5 contro 188,8 m³/s; Borgo
+  B16550: 74,4 contro 69,4). Sul ramo crescente il 1D anticipa il 2D, quindi allo stesso istante ha più portata e
+  livello.
+
+## Test_Brenta (6 km): risultati e analisi precedenti
+
+**Materiale storico.** Da qui fino a "Costruzione delle tabelle" compresa si descrive il lavoro sul Test_Brenta (tratto
+di 6 km, sezioni S0050-S6000), con il codice di allora. Geometrie (`input/geometria/Test_Brenta/`), output
+(`output/S_50m/`, `S_200m/`, `S_50m_hq/`, `Volume_in_out/`, `IC/` …) e i riferimenti `ns_channel_*` sono stati tolti dal
+repository in `fc728e7` e restano nella storia di git; i riferimenti dei fittizi sono in `reference/fittizi_ns_50/`.
+
+La configurazione di lavoro di allora era quella a 50 m (vedi "Scenari fittizi con la geometria a 50 m").
 I risultati di questa sezione e degli scenari a 200 m sono **precedenti** alla condizione di valle
 attuale: sono fatti con il Ks 33 di `settings.txt` all'uscita, e il loro confronto con il 2D usa i
 riferimenti vecchi (mesh 2D precedente a `23c5d31`).
@@ -818,6 +937,8 @@ quadratico medio del tirante 1D − 2D:
 
 ### Ponte P17: condizione al contorno interna (prototipo, non nei sorgenti)
 
+(Prototipo superato: da `c105d4c` i ponti sono nei sorgenti, con un altro schema; vedi "Ponti".)
+
 **L'effetto del ponte non è catturato a priori dal 1D.** Vicino a S3000 c'è il ponte P17, che con le
 portate di piena va in pressione. Nel 2D non è rappresentato con la sua geometria ma con una
 **condizione al contorno interna**, in `../Test_Brenta/model_ns_50.json`:
@@ -873,8 +994,8 @@ nel 2D: il formato del file delle strutture del prototipo serve a questo.
 
 ### Scale di deflusso dei manufatti (`input/hq_relations/`)
 
-Da `a929a75` ci sono le scale di altri manufatti del Brenta, oltre al P17. Non le usa ancora nessun codice: servono
-per le condizioni al contorno interne (vedi il prototipo del ponte P17).
+Da `a929a75` ci sono le scale di altri manufatti del Brenta, oltre al P17. Da `c105d4c` le sei `hq_*` sono usate dai
+ponti (vedi "Ponti"), che tolgono da soli i punti con quota non crescente e il BOM; `IN_PT_BORD.txt` e `SIFONE.txt` no.
 
 | File | Contenuto | Note |
 |---|---|---|
@@ -1190,8 +1311,13 @@ scalini (`InputFolder`) e dove scrivere (`OutputFolder`, `ModelFolder`):
   laterale** (vedi "Scambio laterale con la piana"). I dati 2D di riferimento non sono ancora definitivi: per
   ora interessa l'effetto del termine, non far combaciare gli idrogrammi. La corrispondenza dei
   livelli a parità di portata è invece considerata **chiusa** (vedi "Livelli 1D e 2D a parità di portata").
-- **Upwind:** l'instabilità con area e attrito insieme su veli sottili e tratti lunghi è da
-  risolvere, oppure va scelto un upwind solo parziale.
+- **Brenta completo:** colmo 1D sopra il 2D di circa 7 m³/s verso valle e piena in anticipo; tabelle con Ks = 30
+  costante (da tarare o sostituire con un Ks per sezione senza salti); strumenti di `strumenti/` non adattati al ramo e
+  ai riferimenti del Brenta completo; script dei grafici di `output/vaia/grafici` fuori dal repository.
+- **Ponti:** caduta di imbocco del 2D non riprodotta nella sezione di monte (vedi "Ponti"); nessun ponte nel ramo;
+  la scala di P20 ha un salto di quasi 2 m tra 30 e 40 m³/s.
+- **Upwind:** oggi area media in simulazione e attrito upwind (vedi "Il metodo numerico"); l'instabilità con area e
+  attrito upwind insieme su veli sottili e tratti lunghi resta non risolta.
 - **Stato iniziale vicino all'equilibrio** nei tratti non prismatici: profilo di moto permanente,
   o almeno la pendenza tra i talweg al posto di `local_slope`.
 - **Criterio di arresto del riempimento:** la tolleranza assoluta 0,01 m³/s su `|q − qn|` è poco
@@ -1243,11 +1369,6 @@ scalini (`InputFolder`) e dove scrivere (`OutputFolder`, `ModelFolder`):
     sezione regge meno; quote di sfioro (argini) e tabelle andrebbero ridefinite agli estremi nuovi;
   - una via di mezzo: prolungare solo le nodestring dove il 2D mostra aggiramenti e rientri a breve
     distanza.
-- **Ponte P17 e condizioni al contorno interne.** Il 2D impone vicino a S3000 la scala di deflusso del
-  ponte (`hqrelation_linked`), il 1D no. Il prototipo (`output/S_50m_hq/`, non nei sorgenti) con le
-  tabelle e i riferimenti attuali migliora S2600-S3000 solo da 2,8 a 2,5 cm e peggiora S2750 e
-  S3050-S3500: per ora non si porta nei sorgenti. Servirà comunque per gli altri ponti più avanti. Vedi
-  "Ponte P17: condizione al contorno interna".
 - **Errore del tirante in S3250-S3500** (grafico 14): 6-9 cm, 1D più basso, comparso con le tabelle e i
   riferimenti nuovi (prima 2-3 cm) e peggiore con il ponte. Causa da capire: è subito a monte dello
   sfioro di S3550.
@@ -1272,16 +1393,36 @@ scalini (`InputFolder`) e dove scrivere (`OutputFolder`, `ModelFolder`):
   `calibrazione_scambio/leggimi.md`, `Resoconto_modello_1D.md` (§3 e §14) e
   `output/S_50m_hq/nuova_geometria/confronto_g14_nuova.jl`. Da decidere se puntarli alla nuova posizione o toglierli.
 - **Varie:**
-  - Newton fa sempre 100 iterazioni (tolleranza 1e-14);
   - `THOMAS_ALGORITHM!` alloca due vettori a ogni chiamata;
   - `strumenti/controllo_input.jl` calcola il tirante iniziale con la sola portata di monte e un
     minimo di 10 cm, non con la partenza cumulata (stampa gli affluenti letti dal file);
-  - gli strumenti leggono solo le prime 15 righe di `settings.txt` e non sanno dello scambio `tabella` né del ramo
-    secondario (`controllo_input.jl` stampa ramo e ritardi degli affluenti).
+  - gli strumenti leggono solo le prime 15 righe di `settings.txt` e non sanno dello scambio `tabella`, del ramo
+    secondario né dei ponti (`controllo_input.jl` stampa ramo e ritardi degli affluenti).
 
 ## Ultimo commit descritto
 
-`a929a75` ("aggiunte scale di deflusso ponti", 23/11/2026). Commit descritti in questo aggiornamento:
+`c105d4c` ("introduzione ponti e sistemazione della loro posizione", 04/12/2026). Commit descritti in questo
+aggiornamento (da `a929a75`; `f213ee4` e `08b32de` avevano già aggiornato `CLAUDE.md` per ramo, Ω_s e affluenti):
+- `c105d4c`: ponti come condizioni al contorno interne (`Source/ponti.jl`, solutore, riga 18 di `settings.txt` letta da
+  `module.jl` e `struct.jl`), `input/ponti/ponti_brenta_completo.csv`, grafici dei ponti in `output/vaia/grafici/`;
+- `ce643e5`: `output/vaia` (Vaia sul Brenta completo, senza ponti) e le prime GIF; `settings.txt` con i percorsi
+  `input/geometria/Brenta/...`;
+- `fc728e7`: area media alle interfacce in simulazione (upwind solo nel riempimento), `dt = CFL·dx/(2·amax)`, Newton con
+  `TOL_NEWTON`, output ogni `dt_output` (riga 17) con i file sempre aperti (`WRITE_OUTPUT!`, `CLOSE_OUTPUT!`), codice di
+  uscita `Cint`; tolti gli output vecchi, le geometrie del Test_Brenta e le altre del Brenta (`_20`, `_40_EN`,
+  `Brenta_caldonazzo_borgo`) e i riferimenti `ns_channel_*`;
+- `6173009`: geometrie `Brenta_completo_40_20h_EN` (Ks 30) e `_40_20h_EN_Fr` (tabelle lenta e veloce);
+- `3e9823f`, `3340f6c`, `77e7c25`: curva `qq_diversione.csv` della diversione;
+- `08b32de`: ramo secondario, Ω_s nel Newton, affluenti del Brenta completo (`affluenti_completo.csv`) con ritardi;
+- `0ec2019`, `3340f6c`, `14aec05`, `24116d2`: geometrie del Brenta (Engelund, 40 e 20 scalini, Caldonazzo-Borgo), poi in
+  parte tolte in `fc728e7`;
+- `14aec05`, `148a0b7`, `7030e63`: riferimenti 2D del Brenta completo (Vaia, Vaia_IC, novembre, aprile, gennaio, scalini)
+  e di Caldonazzo-Borgo, riferimenti dei fittizi spostati in `reference/fittizi_ns_50/`, idrogrammi degli eventi 2018 e
+  degli scalini;
+- `79a1e89`: `analisi_livello_Borgo.pdf`, `vaia/affluenti_caldonazzo_borgo.csv`;
+- `9a8709c`: note su affluenti, ponti e diversione in `Resoconto_modello_1D.md`.
+
+Aggiornamento precedente, fino ad `a929a75` ("aggiunte scale di deflusso ponti", 23/11/2026):
 - `a929a75`: scale di deflusso di P13, P20, P27, Bordignon e Filippini, `IN_PT_BORD.txt` e `SIFONE.txt` in
   `input/hq_relations/`; in `hq_P17_dtm.csv` la quota a 125 m³/s torna 426,885 come nel 2D (vedi "Scale di deflusso
   dei manufatti");
