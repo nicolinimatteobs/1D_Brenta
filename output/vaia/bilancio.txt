@@ -1,0 +1,10 @@
+Bilancio di massa della simulazione (dal termine del riempimento alla fine), volumi in m3
+Somma di tutti i termini con il loro segno (deve essere zero):
+           +375274.7   volume in alveo a fine riempimento
+          +1559788.5   entrato da monte
+         -42711241.1   uscito a valle
+         +41279604.8   entrato dagli affluenti
+                +0.0   scambio con la piana (+ entra, − esce)
+           -503426.9   volume in alveo alla fine
+  ------------------
+                +0.000 somma = errore del bilancio (1.20e-13 del volume da monte)

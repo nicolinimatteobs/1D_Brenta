@@ -1,5 +1,5 @@
-input/geometria/Brenta_completo_40_20h_EN/tabella_sezioni.csv
-input/geometria/Brenta_completo_40_20h_EN/localslope_xcoord.csv
+input/geometria/Brenta/Brenta_completo_40_20h_EN/tabella_sezioni.csv
+input/geometria/Brenta/Brenta_completo_40_20h_EN/localslope_xcoord.csv
 input/idrogrammi/vaia/Caldonazzo.csv
 input/idrogrammi/vaia/affluenti_completo.csv
 output/vaia
